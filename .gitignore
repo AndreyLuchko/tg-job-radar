@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Secrets and personal config (never commit)
+.env
+.env.*
+!.env.example
+config.yml
+*.session
+
+# Runtime data and logs
+data/
+logs/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Local-only instructions for Claude (not part of the repo)
+CLAUDE.local.md
+
+# OS / editor noise
+.DS_Store
+.vscode/
+.idea/
