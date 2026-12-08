@@ -1,0 +1,30 @@
+{
+  "name": "tg-job-radar",
+  "version": "0.1.0",
+  "description": "Personal Telegram job radar with AI classification",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json",
+    "login": "tsx src/telegram/login.ts",
+    "check:folder": "tsx src/cli/check-folder.ts",
+    "once": "tsx src/main.ts --once",
+    "notify": "tsx src/cli/notify.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "yaml": "^2.7.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

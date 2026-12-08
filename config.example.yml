@@ -1,0 +1,135 @@
+# ============================================================
+# tg-job-radar configuration example
+# Copy this file to config.yml (gitignored) and fill it in.
+# Secrets (tokens, session string) stay in .env — never here.
+# ============================================================
+
+# Absolute path to your career-ops checkout.
+careerOpsDir: /Users/<you>/Desktop/HOME/career-ops
+
+# SQLite database path (relative to the project root).
+# Default: data/radar.db
+# dbPath: data/radar.db
+
+# Anthropic model used for classification.
+# Default: claude-haiku-5-5
+# anthropicModel: claude-haiku-5-5
+
+telegram:
+  # The Telegram folder containing channels to monitor.
+  # Default: Робота
+  # folderTitle: Робота
+
+classifier:
+  # Paste a short profile of yourself here: your stack, desired role,
+  # seniority level, and anything else Claude should know to judge whether
+  # a vacancy is relevant. Plain prose, 3–8 sentences.
+  # Example:
+  #   "I am a senior frontend engineer with 7 years of experience in React
+  #    and TypeScript. I am looking for a full-time remote or Kyiv-based
+  #    position. I prefer product companies over agencies. I am not interested
+  #    in pure mobile, backend-only, or QA roles."
+  profile: "Replace this text with your own profile description."
+
+  # Minimum Haiku score (1–5) to consider a vacancy relevant.
+  # Default: 3
+  # minScore: 3
+
+radar:
+  # How often the radar cycle runs, in minutes.
+  # Default: 30
+  # intervalMinutes: 30
+
+  # Maximum number of new messages to fetch per channel per cycle.
+  # Default: 200
+  # maxMessagesPerChannel: 200
+
+  extraKeywords:
+    # Additions to career-ops title_filter (which is English-only).
+    # Syntax: plain string, word:<exact>, stem:<stem>, "A + B" (AND).
+    # career-ops folds Unicode accents on both keyword and text, so
+    # Romanian diacritics (ă, î, ș, ț …) are safe to use.
+
+    positive:
+      # --- Ukrainian ---
+      - фронтенд
+      - фронт-енд
+      - фронт енд
+      - фулстек
+      - фул-стек
+      - фуллстек
+      - веб-розробник
+      - веброзробник
+      - розробник інтерфейсів
+      - інженер з автоматизації
+      - інтеграці + розробник
+
+      # --- Russian ---
+      - фронт-энд
+      - фронт энд
+      - веб-разработчик
+      - веб разработчик
+      - разработчик интерфейсов
+      - инженер по автоматизации
+      - интеграци + разработчик
+
+      # --- Romanian ---
+      - dezvoltator web
+      - programator web
+      - dezvoltator front
+      - programator front
+      - dezvoltator full
+      - programator full
+      - inginer automatizare
+      - inginer integrări
+
+    negative:
+      # --- Ukrainian ---
+      - стажування
+      - стажер
+      - word:стажист
+      - тестувальник
+      - джуніор фронт
+      - junior фронт
+
+      # --- Russian ---
+      - стажировка
+      - стажёр
+      - тестировщик
+      - джуниор фронт
+
+      # --- Romanian ---
+      - stagiu
+      - stagiar
+      - practică
+      - word:tester
+      - testare
+
+discovery:
+  # Set to false to disable weekly channel discovery entirely.
+  # Default: true
+  # enabled: true
+
+  # Day of the week (0 = Sunday) and hour (local time) for the weekly discovery run.
+  # Default: dayOfWeek 0, hour 10
+  # dayOfWeek: 0
+  # hour: 10
+
+  # Maximum number of candidate channels to check in one discovery run.
+  # Default: 10
+  # maxChannelsPerRun: 10
+
+  # Milliseconds to wait between checking candidates (be polite to Telegram).
+  # Default: 3000
+  # delayMs: 3000
+
+  # Search queries used to find new channels via Telegram search.
+  searchQueries:
+    - frontend jobs
+    - вакансії frontend
+    - вакансии IT Молдова
+    - locuri de muncă IT
+
+  # Words that signal spam channels. Posts containing any of these words
+  # count against a candidate channel's spam score.
+  spamWords: []

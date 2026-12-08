@@ -1,0 +1,9 @@
+careerOpsDir: /tmp/career-ops
+
+classifier:
+  profile: "Test profile placeholder."
+
+radar:
+  extraKeywords:
+    positive:
+      - фронтенд
