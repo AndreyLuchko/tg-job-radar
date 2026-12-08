@@ -1,0 +1,74 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { join, resolve } from 'node:path';
+import { loadConfig, loadEnvFile, projectRoot } from './config.js';
+import { openDb } from './db.js';
+import { createBot } from './bot/bot.js';
+import { createGramSource, createTelegramClient } from './telegram/userbot.js';
+import { createHaikuClassifier } from './radar/classify.js';
+import { loadCareerOpsTitleFilter } from './radar/prefilter.js';
+import { runRadarCycle } from './radar/cycle.js';
+import { shouldReportError } from './errors.js';
+
+const ERROR_REPORT_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+const log = (m: string): void => console.log(`[${new Date().toISOString()}] ${m}`);
+
+async function main(): Promise<void> {
+  const once = process.argv.includes('--once');
+  loadEnvFile();
+  const root = projectRoot();
+  const config = loadConfig(process.env, join(root, 'config.yml'));
+  const db = openDb(resolve(root, config.dbPath));
+  const client = await createTelegramClient(config);
+  const source = createGramSource(client);
+  const classifier = createHaikuClassifier({
+    client: new Anthropic(),
+    model: config.anthropicModel,
+    profile: config.classifier.profile,
+  });
+  const { bot, notifier } = createBot(config.telegram.botToken, config.telegram.ownerId);
+
+  const lastReported = new Map<string, number>();
+  let running = false;
+
+  async function cycle(): Promise<ReturnType<typeof runRadarCycle> | null> {
+    if (running) {
+      log('previous cycle still running, skipping');
+      return null;
+    }
+    running = true;
+    try {
+      // Reloaded every cycle so portals.yml edits apply without a restart.
+      const titleMatches = await loadCareerOpsTitleFilter(config.careerOpsDir, config.radar.extraKeywords);
+      const stats = await runRadarCycle({ source, db, classifier, notifier, titleMatches, config, log });
+      log(`cycle done: ${JSON.stringify(stats)}`);
+      return stats;
+    } catch (err) {
+      const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      log(`cycle failed: ${msg}`);
+      if (shouldReportError(msg, new Date(), lastReported, ERROR_REPORT_WINDOW_MS)) {
+        await notifier.sendText(`Помилка радара: ${msg}`).catch((e) => log(`could not report error: ${String(e)}`));
+      }
+      return null;
+    } finally {
+      running = false;
+    }
+  }
+
+  if (once) {
+    const stats = await cycle();
+    console.log(stats ? JSON.stringify(stats, null, 2) : 'Cycle failed, see log above.');
+    await client.disconnect();
+    db.close();
+    process.exit(stats ? 0 : 1);
+  }
+
+  void bot.start({ onStart: () => log('bot started') });
+  await cycle();
+  setInterval(() => void cycle(), config.radar.intervalMinutes * 60_000);
+}
+
+main().catch((err) => {
+  console.error(`Fatal: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});

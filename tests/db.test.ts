@@ -102,3 +102,17 @@ test('MIGRATIONS is a non-empty ordered array of SQL strings', () => {
   expect(MIGRATIONS.length).toBeGreaterThan(0);
   expect(MIGRATIONS.every((m) => typeof m === 'string')).toBe(true);
 });
+
+test('openDb creates missing parent directories', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'radar-db-'));
+  try {
+    const file = path.join(root, 'nested', 'deeper', 'radar.db');
+    const d = openDb(file);
+    d.setMeta('k', 'v');
+    expect(d.getMeta('k')).toBe('v');
+    d.close();
+    expect(fs.existsSync(file)).toBe(true);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
