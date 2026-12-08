@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openDb, type Db } from '../../src/db.js';
 import { runRadarCycle, type CycleDeps } from '../../src/radar/cycle.js';
 import { ClassifyError } from '../../src/radar/classify.js';
@@ -170,5 +173,42 @@ describe('runRadarCycle', () => {
     expect(db.getLastMessageId('c1')).toBe(7);
     expect(db.getLastMessageId('c2')).toBe(1);
     expect(notifier.sent).toHaveLength(1);
+  });
+});
+
+describe('report watch hook', () => {
+  let root: string;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'cycle-reports-'));
+    fs.mkdirSync(path.join(root, 'reports'));
+    config.careerOpsDir = root;
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  test('notifies about a new report after initialization', async () => {
+    const src = new FakeSource({ channels: [], posts: [] });
+    await runRadarCycle(deps(src)); // initializes with an empty reports dir
+    fs.writeFileSync(path.join(root, 'reports', '001-acme.md'), '# Evaluation: Acme — Dev\n**Score:** 4/5\n');
+    const stats = await runRadarCycle(deps(src));
+    expect(stats.errors).toBe(0);
+    expect(notifier.texts).toHaveLength(1);
+    expect(notifier.texts[0]).toContain('#001');
+  });
+
+  test('a failing watch counts an error without throwing', async () => {
+    const src = new FakeSource({ channels: [], posts: [] });
+    await runRadarCycle(deps(src));
+    fs.writeFileSync(path.join(root, 'reports', '001-acme.md'), '# Evaluation: Acme — Dev\n');
+    notifier.sendText = async () => {
+      throw new Error('boom');
+    };
+    const logs: string[] = [];
+    const stats = await runRadarCycle(deps(src, { log: (m) => logs.push(m) }));
+    expect(stats.errors).toBe(1);
+    expect(logs.some((m) => m.includes('boom'))).toBe(true);
   });
 });

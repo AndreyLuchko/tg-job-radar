@@ -3,6 +3,7 @@ import type { Db } from '../db.js';
 import type { Notifier } from '../bot/bot.js';
 import type { TelegramSource } from '../telegram/userbot.js';
 import type { ChannelRef } from '../types.js';
+import { runReportWatch } from '../careerops/reports.js';
 import { ClassifyError, type Classifier } from './classify.js';
 import { fingerprint } from './fingerprint.js';
 import { passesPrefilter, type TitleMatcher } from './prefilter.js';
@@ -118,5 +119,11 @@ export async function runRadarCycle(deps: CycleDeps): Promise<CycleStats> {
 
   await classifyPending(deps, stats);
   await notifyRelevant(deps, stats);
+  try {
+    await runReportWatch({ db: deps.db, notifier: deps.notifier, careerOpsDir: deps.config.careerOpsDir });
+  } catch (err) {
+    stats.errors++;
+    deps.log(`report watch error: ${errMsg(err)}`);
+  }
   return stats;
 }

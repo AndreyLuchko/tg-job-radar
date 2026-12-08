@@ -33,6 +33,12 @@ export const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE reports_seen (
+    name TEXT PRIMARY KEY,
+    seen_at TEXT NOT NULL
+  );
+  `,
 ];
 
 export interface Db {
@@ -48,6 +54,8 @@ export interface Db {
   setStatus(id: number, status: PostStatus): void;
   getMeta(key: string): string | null;
   setMeta(key: string, value: string): void;
+  isReportSeen(name: string): boolean;
+  markReportSeen(name: string): void;
   close(): void;
 }
 
@@ -124,6 +132,8 @@ export function openDb(path: string): Db {
     `INSERT INTO meta (key, value) VALUES (?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
   );
+  const reportSeen = db.prepare('SELECT 1 FROM reports_seen WHERE name = ?');
+  const reportMark = db.prepare('INSERT OR IGNORE INTO reports_seen (name, seen_at) VALUES (?, ?)');
 
   return {
     getLastMessageId(channelId) {
@@ -174,6 +184,12 @@ export function openDb(path: string): Db {
     },
     setMeta(key, value) {
       setMetaStmt.run(key, value);
+    },
+    isReportSeen(name) {
+      return reportSeen.get(name) !== undefined;
+    },
+    markReportSeen(name) {
+      reportMark.run(name, new Date().toISOString());
     },
     close() {
       db.close();

@@ -116,3 +116,12 @@ test('openDb creates missing parent directories', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('reports seen tracking is idempotent', () => {
+  const d = openDb(':memory:');
+  expect(d.isReportSeen('001-a.md')).toBe(false);
+  d.markReportSeen('001-a.md');
+  d.markReportSeen('001-a.md');
+  expect(d.isReportSeen('001-a.md')).toBe(true);
+  d.close();
+});
