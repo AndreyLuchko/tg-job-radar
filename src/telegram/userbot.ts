@@ -1,3 +1,4 @@
+import bigInt from 'big-integer';
 import { TelegramClient, Api } from 'telegram';
 import { StringSession } from 'telegram/sessions/index.js';
 import type { AppConfig } from '../config.js';
@@ -10,6 +11,11 @@ export interface TelegramSource {
   /** Returns posts with id > afterId, ascending by id. */
   fetchMessagesAfter(ch: ChannelRef, afterId: number, limit: number): Promise<RawPost[]>;
   latestMessageId(ch: ChannelRef): Promise<number | null>;
+  /** Last `limit` posts of a channel by key (`@username` or `id:<id>`); null if private or unresolvable. */
+  readRecent(key: string, limit: number): Promise<{ channel: ChannelRef; posts: RawPost[] } | null>;
+  recommendations(ch: ChannelRef): Promise<ChannelRef[]>;
+  /** Public broadcast channels matching the query. */
+  searchChannels(q: string): Promise<ChannelRef[]>;
 }
 
 export class FolderNotFoundError extends Error {
@@ -61,6 +67,21 @@ function isFolder(f: unknown): f is FolderFilter {
   return f instanceof Api.DialogFilter || f instanceof Api.DialogFilterChatlist;
 }
 
+const UNREACHABLE_RE = /Could not find the input entity|USERNAME_INVALID|USERNAME_NOT_OCCUPIED|CHANNEL_PRIVATE|CHANNEL_INVALID/;
+
+/** True for permanent "cannot read this channel" errors; anything else (flood wait, network) is transient. */
+function isUnreachable(err: unknown): boolean {
+  return UNREACHABLE_RE.test(err instanceof Error ? err.message : String(err));
+}
+
+function isBroadcast(c: Api.TypeChat): c is Api.Channel {
+  return c instanceof Api.Channel && !!c.broadcast;
+}
+
+function channelRef(c: Api.Channel): ChannelRef {
+  return { id: c.id.toString(), username: c.username ?? null, title: c.title };
+}
+
 export function createGramSource(client: TelegramClient): TelegramSource {
   const entities = new Map<string, Api.Channel | Api.Chat>();
 
@@ -110,6 +131,43 @@ export function createGramSource(client: TelegramClient): TelegramSource {
       const entity = await resolveEntity(ch);
       const msgs = await client.getMessages(entity, { limit: 1 });
       return msgs[0]?.id ?? null;
+    },
+
+    async readRecent(key, limit) {
+      let entity: Api.TypeEntityLike;
+      try {
+        // Username-less channels resolve only when GramJS has the access hash cached
+        // (e.g. seen in a forward this run); otherwise they come back null and are ignored.
+        entity = await client.getEntity(
+          key.startsWith('@') ? key.slice(1) : new Api.PeerChannel({ channelId: bigInt(key.slice('id:'.length)) }),
+        );
+      } catch (err) {
+        if (isUnreachable(err)) return null;
+        throw err;
+      }
+      if (!(entity instanceof Api.Channel) || !entity.broadcast) return null;
+      const ch = channelRef(entity);
+      try {
+        const msgs = await client.getMessages(entity, { limit });
+        const posts = [...msgs]
+          .filter((m): m is Api.Message => m instanceof Api.Message)
+          .map((m) => toRawPost(m, ch))
+          .filter((p): p is RawPost => p !== null);
+        return { channel: ch, posts };
+      } catch (err) {
+        if (isUnreachable(err)) return null;
+        throw err;
+      }
+    },
+
+    async recommendations(ch) {
+      const res = await client.invoke(new Api.channels.GetChannelRecommendations({ channel: await resolveEntity(ch) }));
+      return res.chats.filter(isBroadcast).map(channelRef);
+    },
+
+    async searchChannels(q) {
+      const res = await client.invoke(new Api.contacts.Search({ q, limit: 20 }));
+      return res.chats.filter(isBroadcast).map(channelRef);
     },
   };
 }

@@ -9,6 +9,7 @@ import { createGramSource, createTelegramClient } from './telegram/userbot.js';
 import { createHaikuClassifier } from './radar/classify.js';
 import { loadCareerOpsTitleFilter } from './radar/prefilter.js';
 import { runRadarCycle } from './radar/cycle.js';
+import { isDiscoveryDue, runDiscovery } from './discovery/score.js';
 import { shouldReportError } from './errors.js';
 
 const ERROR_REPORT_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -51,6 +52,15 @@ async function main(): Promise<void> {
       const titleMatches = await loadCareerOpsTitleFilter(config.careerOpsDir, config.radar.extraKeywords);
       const stats = await runRadarCycle({ source, db, classifier, notifier, titleMatches, config, log });
       log(`cycle done: ${JSON.stringify(stats)}`);
+      const deps = { source, db, classifier, notifier, titleMatches, config, log };
+      try {
+        if (isDiscoveryDue(new Date(), db.getMeta('discovery:lastRun'), config.discovery)) {
+          const found = await runDiscovery(deps);
+          log(`discovery done: ${found.length} channel(s) reported`);
+        }
+      } catch (err) {
+        log(`discovery failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
       return stats;
     } catch (err) {
       const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);

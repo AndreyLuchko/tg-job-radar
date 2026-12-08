@@ -46,6 +46,12 @@ export class FakeSource implements TelegramSource {
   latest: Record<string, number>;
   posts: RawPost[];
   failFetchFor = new Set<string>();
+  calls: string[] = [];
+  /** Keyed by candidate key; null means private/unresolvable. */
+  recent: Record<string, { channel: ChannelRef; posts: RawPost[] } | null> = {};
+  failReadFor = new Set<string>();
+  recs: Record<string, ChannelRef[]> = {};
+  searches: Record<string, ChannelRef[]> = {};
 
   constructor(opts: { channels: ChannelRef[]; latest?: Record<string, number>; posts: RawPost[] }) {
     this.channels = opts.channels;
@@ -54,6 +60,7 @@ export class FakeSource implements TelegramSource {
   }
 
   async listFolderChannels(): Promise<ChannelRef[]> {
+    this.calls.push('listFolderChannels');
     return this.channels;
   }
 
@@ -67,6 +74,22 @@ export class FakeSource implements TelegramSource {
 
   async latestMessageId(ch: ChannelRef): Promise<number | null> {
     return this.latest[ch.id] ?? null;
+  }
+
+  async readRecent(key: string): Promise<{ channel: ChannelRef; posts: RawPost[] } | null> {
+    this.calls.push('readRecent');
+    if (this.failReadFor.has(key)) throw new Error(`read failed for ${key}`);
+    return this.recent[key] ?? null;
+  }
+
+  async recommendations(ch: ChannelRef): Promise<ChannelRef[]> {
+    this.calls.push('recommendations');
+    return this.recs[ch.id] ?? [];
+  }
+
+  async searchChannels(q: string): Promise<ChannelRef[]> {
+    this.calls.push('searchChannels');
+    return this.searches[q] ?? [];
   }
 }
 
