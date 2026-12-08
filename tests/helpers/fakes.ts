@@ -1,4 +1,4 @@
-import type { RawPost, Verdict } from '../../src/types.js';
+import type { RawPost, StoredPost, Verdict } from '../../src/types.js';
 
 export function makePost(overrides: Partial<RawPost> = {}): RawPost {
   return {
@@ -20,6 +20,18 @@ export function verdict(overrides: Partial<Verdict> = {}): Verdict {
     title: 'Frontend Developer',
     company: 'Acme',
     reason: 'Matches the stack',
+    ...overrides,
+  };
+}
+
+export function storedPost(overrides: Partial<StoredPost> = {}): StoredPost {
+  return {
+    ...makePost(),
+    id: 1,
+    fingerprint: 'fp1',
+    status: 'relevant',
+    verdict: verdict(),
+    notifiedAt: null,
     ...overrides,
   };
 }
