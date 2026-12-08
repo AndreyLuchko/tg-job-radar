@@ -13,3 +13,16 @@ export function shouldReportError(
   lastSent.set(key, now.getTime());
   return true;
 }
+
+/**
+ * Stable throttle key for an error message: drops "(request_id: req_...)",
+ * replaces digit runs with "#" and collapses whitespace, so repeats of the same
+ * failure map to the same key.
+ */
+export function errorKey(msg: string): string {
+  return msg
+    .replace(/\(?\s*request_id:\s*req_\w+\s*\)?/gi, ' ')
+    .replace(/\d+/g, '#')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

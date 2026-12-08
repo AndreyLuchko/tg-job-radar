@@ -27,12 +27,19 @@ export interface CycleStats {
   classified: number;
   relevant: number;
   errors: number;
+  /** Message of the first error of the cycle, if any (for owner alerts). */
+  firstError?: string;
 }
 
 const PENDING_BATCH = 50;
 
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+function recordError(stats: CycleStats, err: unknown): void {
+  stats.errors++;
+  stats.firstError ??= errMsg(err);
 }
 
 async function readChannel(
@@ -84,7 +91,7 @@ async function classifyPending(deps: CycleDeps, stats: CycleStats): Promise<void
           'irrelevant',
         );
       } else {
-        stats.errors++;
+        recordError(stats, err);
         log(`classifier error (will retry next cycle): ${errMsg(err)}`);
         return;
       }
@@ -98,7 +105,7 @@ async function notifyRelevant(deps: CycleDeps, stats: CycleStats): Promise<void>
     try {
       await notifier.sendVacancy(post);
     } catch (err) {
-      stats.errors++;
+      recordError(stats, err);
       log(`notify error (will retry next cycle): ${errMsg(err)}`);
       return;
     }
@@ -128,7 +135,7 @@ export async function runRadarCycle(deps: CycleDeps): Promise<CycleStats> {
     try {
       await readChannel(deps, ch, stats, known);
     } catch (err) {
-      stats.errors++;
+      recordError(stats, err);
       deps.log(`channel "${ch.title}" error: ${errMsg(err)}`);
     }
   }
@@ -138,7 +145,7 @@ export async function runRadarCycle(deps: CycleDeps): Promise<CycleStats> {
   try {
     await runReportWatch({ db: deps.db, notifier: deps.notifier, careerOpsDir: deps.config.careerOpsDir });
   } catch (err) {
-    stats.errors++;
+    recordError(stats, err);
     deps.log(`report watch error: ${errMsg(err)}`);
   }
   return stats;

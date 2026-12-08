@@ -185,14 +185,14 @@ describe('runDiscovery', () => {
     expect(db.listCandidates(2, 10).map((c) => c.key)).toContain('@bad_jobs');
   });
 
-  test('a failed digest send propagates and marks nothing', async () => {
+  test('a failed digest send propagates, but lastRun is set and candidates stay new', async () => {
     const src = setup();
     db.bumpCandidate({ key: '@good_jobs', username: 'good_jobs', channelId: null, source: 'mention' }, NOW);
     notifier.sendText = async () => {
       throw new Error('send failed');
     };
     await expect(runDiscovery(deps(src), { now: NOW })).rejects.toThrow('send failed');
-    expect(db.getMeta('discovery:lastRun')).toBeNull();
+    expect(db.getMeta('discovery:lastRun')).toBe(NOW.toISOString());
     expect(db.listCandidates(2, 10).map((c) => c.key)).toContain('@good_jobs');
   });
 

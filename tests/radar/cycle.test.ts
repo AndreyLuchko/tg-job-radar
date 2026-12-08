@@ -80,6 +80,7 @@ describe('runRadarCycle', () => {
     expect(notifier.sent[0]!.messageId).toBe(11);
     expect(classifier.calls).toHaveLength(1);
     expect(db.getLastMessageId('c1')).toBe(12);
+    expect(stats.firstError).toBeUndefined();
     expect(stats).toMatchObject({ channels: 1, fetched: 2, passedPrefilter: 1, classified: 1, relevant: 1, errors: 0 });
   });
 
@@ -164,6 +165,7 @@ describe('runRadarCycle', () => {
     const src = new FakeSource({ channels: [ch], posts: [post('c1', 1, 'React developer')] });
     const s1 = await runRadarCycle(deps(src));
     expect(s1.errors).toBe(1);
+    expect(s1.firstError).toContain('api down');
     expect(notifier.sent).toHaveLength(0);
     expect(db.listPending(10)).toHaveLength(1);
     await runRadarCycle(deps(src));
@@ -207,6 +209,7 @@ describe('runRadarCycle', () => {
     src.failFetchFor.add('c1');
     const stats = await runRadarCycle(deps(src));
     expect(stats.errors).toBe(1);
+    expect(stats.firstError).toContain('fetch failed for c1');
     expect(db.getLastMessageId('c1')).toBe(7);
     expect(db.getLastMessageId('c2')).toBe(1);
     expect(notifier.sent).toHaveLength(1);
@@ -246,6 +249,7 @@ describe('report watch hook', () => {
     const logs: string[] = [];
     const stats = await runRadarCycle(deps(src, { log: (m) => logs.push(m) }));
     expect(stats.errors).toBe(1);
+    expect(stats.firstError).toContain('boom');
     expect(logs.some((m) => m.includes('boom'))).toBe(true);
   });
 });

@@ -14,11 +14,18 @@ function fakeExec(res: { code: number; stdout?: string; stderr?: string }): Exec
 const base = { careerOpsDir: '/co', url: 'https://t.me/a/1', text: 'JD', company: 'X', role: '' };
 
 describe('captureToCareerOps', () => {
+  it('runs the default program with the current Node (process.execPath), not PATH node', async () => {
+    const exec = fakeExec({ code: 0, stdout: '{"ok":true,"duplicate":false,"capture":"p"}' });
+    await captureToCareerOps({ ...base, exec });
+    expect(exec.calls[0].file).toBe(process.execPath);
+    expect(exec.calls[0].file).not.toBe('node');
+  });
+
   it('runs capture-jd.mjs with args array and stdin text', async () => {
     const exec = fakeExec({ code: 0, stdout: JSON.stringify({ ok: true, duplicate: false, capture: '/co/jds/x.md' }) });
     const r = await captureToCareerOps({ ...base, exec });
     expect(r).toMatchObject({ ok: true, capture: '/co/jds/x.md' });
-    expect(exec.calls[0].file).toBe('node');
+    expect(exec.calls[0].file).toBe(process.execPath);
     expect(exec.calls[0].args).toEqual(['capture-jd.mjs', '--url', 'https://t.me/a/1', '--text-file', '-', '--json', '--company', 'X']);
     expect(exec.calls[0].args).not.toContain('--commit');
     expect(exec.calls[0].args).not.toContain('--push');

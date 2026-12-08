@@ -159,7 +159,15 @@ export async function runDiscovery(deps: CycleDeps, opts: DiscoveryOptions = {})
   }
 
   if (entries.length > 0) {
-    await notifier.sendText(formatDigest(entries));
+    try {
+      await notifier.sendText(formatDigest(entries));
+    } catch (err) {
+      // Do not re-run the whole discovery every cycle today: mark the run done,
+      // leave the candidates 'new' (rechecked next week) and surface the error.
+      db.setMeta('discovery:lastRun', now.toISOString());
+      log(`discovery digest send failed (will retry next week): ${errMsg(err)}`);
+      throw err;
+    }
     // Keyed by the candidate key, which is derived from the channel the same way as when collected.
     for (const c of candidates) {
       if (entries.some((e) => matches(c, e.channel))) db.setCandidateStatus(c.key, 'reported', now);

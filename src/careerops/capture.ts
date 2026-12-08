@@ -46,11 +46,12 @@ export async function captureToCareerOps(o: {
   role: string;
   exec?: ExecFn;
 }): Promise<CaptureResult> {
+  // process.execPath (not 'node' from PATH): under launchd PATH may resolve an older Node.
   const args = ['capture-jd.mjs', '--url', o.url, '--text-file', '-', '--json'];
   if (o.company) args.push('--company', o.company);
   if (o.role) args.push('--role', o.role);
 
-  const res = await (o.exec ?? defaultExec)('node', args, { cwd: o.careerOpsDir, input: o.text });
+  const res = await (o.exec ?? defaultExec)(process.execPath, args, { cwd: o.careerOpsDir, input: o.text });
   if (res.code !== 0) return fail(res.stderr.trim() || `exit ${res.code}`);
 
   let parsed: unknown;

@@ -51,6 +51,9 @@ export function createBot(
     await ctx.answerCallbackQuery({ text: result.answer }).catch((e) => console.error('answerCallbackQuery failed', e));
   });
 
+  // One bad update must not stop polling.
+  bot.catch((err) => console.error('bot error', err.error));
+
   const notifier: Notifier = {
     async sendText(text) {
       await bot.api.sendMessage(ownerId, truncate(text, MAX_MESSAGE_LENGTH));

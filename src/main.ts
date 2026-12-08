@@ -10,7 +10,7 @@ import { createHaikuClassifier } from './radar/classify.js';
 import { loadCareerOpsTitleFilter } from './radar/prefilter.js';
 import { runRadarCycle } from './radar/cycle.js';
 import { isDiscoveryDue, runDiscovery } from './discovery/score.js';
-import { shouldReportError } from './errors.js';
+import { errorKey, shouldReportError } from './errors.js';
 
 const ERROR_REPORT_WINDOW_MS = 6 * 60 * 60 * 1000;
 
@@ -41,6 +41,12 @@ async function main(): Promise<void> {
   const lastReported = new Map<string, number>();
   let running = false;
 
+  async function reportError(msg: string): Promise<void> {
+    if (shouldReportError(errorKey(msg), new Date(), lastReported, ERROR_REPORT_WINDOW_MS)) {
+      await notifier.sendText(`Помилка радара: ${msg}`).catch((e) => log(`could not report error: ${String(e)}`));
+    }
+  }
+
   async function cycle(): Promise<ReturnType<typeof runRadarCycle> | null> {
     if (running) {
       log('previous cycle still running, skipping');
@@ -52,6 +58,7 @@ async function main(): Promise<void> {
       const titleMatches = await loadCareerOpsTitleFilter(config.careerOpsDir, config.radar.extraKeywords);
       const stats = await runRadarCycle({ source, db, classifier, notifier, titleMatches, config, log });
       log(`cycle done: ${JSON.stringify(stats)}`);
+      if (stats.errors > 0 && stats.firstError) await reportError(stats.firstError);
       const deps = { source, db, classifier, notifier, titleMatches, config, log };
       try {
         if (isDiscoveryDue(new Date(), db.getMeta('discovery:lastRun'), config.discovery)) {
@@ -65,9 +72,7 @@ async function main(): Promise<void> {
     } catch (err) {
       const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
       log(`cycle failed: ${msg}`);
-      if (shouldReportError(msg, new Date(), lastReported, ERROR_REPORT_WINDOW_MS)) {
-        await notifier.sendText(`Помилка радара: ${msg}`).catch((e) => log(`could not report error: ${String(e)}`));
-      }
+      await reportError(msg);
       return null;
     } finally {
       running = false;
@@ -82,7 +87,7 @@ async function main(): Promise<void> {
     process.exit(stats ? 0 : 1);
   }
 
-  void bot.start({ onStart: () => log('bot started') });
+  bot.start({ onStart: () => log('bot started') }).catch((err) => log(`bot stopped: ${String(err)}`));
   await cycle();
   setInterval(() => void cycle(), config.radar.intervalMinutes * 60_000);
 }

@@ -29,5 +29,6 @@ test('template has the expected launchd keys and no secrets', () => {
   expect(tpl).toContain('<string>com.tg-job-radar</string>');
   expect(tpl).toContain('<key>RunAtLoad</key>');
   expect(tpl).toContain('<key>KeepAlive</key>');
+  expect(tpl).toContain('<key>ThrottleInterval</key><integer>30</integer>');
   expect(tpl).not.toMatch(/TG_|API_KEY|SESSION/);
 });

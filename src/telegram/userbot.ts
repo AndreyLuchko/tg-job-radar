@@ -82,6 +82,26 @@ function channelRef(c: Api.Channel): ChannelRef {
   return { id: c.id.toString(), username: c.username ?? null, title: c.title };
 }
 
+/** Pinned peers first, then the rest, without duplicates (Telegram keeps the two lists apart). */
+export function collectFolderPeers(f: {
+  pinnedPeers?: Api.TypeInputPeer[];
+  includePeers?: Api.TypeInputPeer[];
+}): Api.TypeInputPeer[] {
+  const seen = new Set<string>();
+  const out: Api.TypeInputPeer[] = [];
+  for (const peer of [...(f.pinnedPeers ?? []), ...(f.includePeers ?? [])]) {
+    const p = peer as unknown as Record<string, unknown>;
+    const id = p.channelId ?? p.chatId ?? p.userId;
+    const key = id !== undefined ? `${peer.className}:${String(id)}` : null;
+    if (key !== null) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    out.push(peer);
+  }
+  return out;
+}
+
 export function createGramSource(client: TelegramClient): TelegramSource {
   const entities = new Map<string, Api.Channel | Api.Chat>();
 
@@ -102,8 +122,15 @@ export function createGramSource(client: TelegramClient): TelegramSource {
         );
       }
       const out: ChannelRef[] = [];
-      for (const peer of folder.includePeers) {
-        const entity = await client.getEntity(peer);
+      for (const peer of collectFolderPeers(folder)) {
+        let entity: Api.TypeEntityLike;
+        try {
+          entity = await client.getEntity(peer);
+        } catch {
+          // One inaccessible peer must not abort the whole listing; skip it silently
+          // (this module has no logger). It is retried on the next cycle.
+          continue;
+        }
         if (entity instanceof Api.Channel || entity instanceof Api.Chat) {
           const id = entity.id.toString();
           entities.set(id, entity);
