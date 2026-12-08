@@ -82,3 +82,31 @@ describe('isOwner', () => {
     expect(isOwner(undefined, 7)).toBe(false);
   });
 });
+
+import { parseCallback, vacancyKeyboard } from '../../src/bot/messages.js';
+
+describe('parseCallback', () => {
+  it('parses eval and skip', () => {
+    expect(parseCallback('eval:12')).toEqual({ action: 'eval', postId: 12 });
+    expect(parseCallback('skip:3')).toEqual({ action: 'skip', postId: 3 });
+  });
+  it('rejects bad data', () => {
+    expect(parseCallback('eval:abc')).toBeNull();
+    expect(parseCallback('rm:1')).toBeNull();
+    expect(parseCallback('eval:0')).toBeNull();
+    expect(parseCallback('eval:-1')).toBeNull();
+    expect(parseCallback('eval:1 ')).toBeNull();
+    expect(parseCallback('eval:99999999999999999999')).toBeNull();
+  });
+});
+
+describe('vacancyKeyboard', () => {
+  it('has one row with eval and skip buttons', () => {
+    const rows = vacancyKeyboard(5).inline_keyboard;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toEqual([
+      { text: 'Оцінити', callback_data: 'eval:5' },
+      { text: 'Пропустити', callback_data: 'skip:5' },
+    ]);
+  });
+});

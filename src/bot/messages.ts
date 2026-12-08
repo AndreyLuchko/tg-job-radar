@@ -1,3 +1,4 @@
+import { InlineKeyboard } from 'grammy';
 import type { StoredPost } from '../types.js';
 
 export const MAX_MESSAGE_LENGTH = 4000;
@@ -50,4 +51,16 @@ export function formatVacancy(post: StoredPost): string {
 
 export function isOwner(fromId: number | undefined, ownerId: number): boolean {
   return fromId !== undefined && fromId === ownerId;
+}
+
+export function vacancyKeyboard(postId: number): InlineKeyboard {
+  return new InlineKeyboard().text('Оцінити', `eval:${postId}`).text('Пропустити', `skip:${postId}`);
+}
+
+export function parseCallback(data: string): { action: 'eval' | 'skip'; postId: number } | null {
+  const m = /^(eval|skip):(\d+)$/.exec(data);
+  if (!m) return null;
+  const postId = Number(m[2]);
+  if (!Number.isSafeInteger(postId) || postId <= 0) return null;
+  return { action: m[1] as 'eval' | 'skip', postId };
 }

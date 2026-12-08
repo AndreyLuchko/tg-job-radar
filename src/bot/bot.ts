@@ -1,6 +1,6 @@
 import { Bot } from 'grammy';
 import type { StoredPost } from '../types.js';
-import { formatVacancy, isOwner, truncate, MAX_MESSAGE_LENGTH } from './messages.js';
+import { formatVacancy, isOwner, truncate, vacancyKeyboard, MAX_MESSAGE_LENGTH } from './messages.js';
 
 export interface Notifier {
   sendText(text: string): Promise<void>;
@@ -8,12 +8,47 @@ export interface Notifier {
 }
 
 /** Builds the bot and its notifier. Does NOT start polling; the caller does that. */
-export function createBot(token: string, ownerId: number): { bot: Bot; notifier: Notifier } {
+export type CallbackHandler = (
+  data: string,
+  fromId: number | undefined,
+) => Promise<{ answer: string; appendLine?: string }>;
+
+export function createBot(
+  token: string,
+  ownerId: number,
+  onCallback?: CallbackHandler,
+): { bot: Bot; notifier: Notifier } {
   const bot = new Bot(token);
 
   bot.command('start', async (ctx) => {
     if (!isOwner(ctx.from?.id, ownerId)) return;
     await ctx.reply('Радар працює');
+  });
+
+  bot.on('callback_query:data', async (ctx) => {
+    if (!onCallback) {
+      await ctx.answerCallbackQuery().catch((e) => console.error('answerCallbackQuery failed', e));
+      return;
+    }
+    let result: { answer: string; appendLine?: string };
+    try {
+      result = await onCallback(ctx.callbackQuery.data, ctx.from?.id);
+    } catch (e) {
+      console.error('callback handler failed', e);
+      result = { answer: 'Помилка' };
+    }
+    const message = ctx.callbackQuery.message;
+    if (result.appendLine && message && 'text' in message && message.text !== undefined) {
+      try {
+        // Plain text (message.text is already decoded); no reply_markup removes the buttons.
+        await ctx.editMessageText(`${message.text}\n\n${result.appendLine}`, {
+          link_preview_options: { is_disabled: true },
+        });
+      } catch (e) {
+        console.error('editMessageText failed', e);
+      }
+    }
+    await ctx.answerCallbackQuery({ text: result.answer }).catch((e) => console.error('answerCallbackQuery failed', e));
   });
 
   const notifier: Notifier = {
@@ -24,6 +59,7 @@ export function createBot(token: string, ownerId: number): { bot: Bot; notifier:
       await bot.api.sendMessage(ownerId, formatVacancy(post), {
         parse_mode: 'HTML',
         link_preview_options: { is_disabled: true },
+        reply_markup: vacancyKeyboard(post.id),
       });
     },
   };

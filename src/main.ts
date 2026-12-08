@@ -3,6 +3,8 @@ import { join, resolve } from 'node:path';
 import { loadConfig, loadEnvFile, projectRoot } from './config.js';
 import { openDb } from './db.js';
 import { createBot } from './bot/bot.js';
+import { handleCallback } from './bot/callbacks.js';
+import { captureToCareerOps } from './careerops/capture.js';
 import { createGramSource, createTelegramClient } from './telegram/userbot.js';
 import { createHaikuClassifier } from './radar/classify.js';
 import { loadCareerOpsTitleFilter } from './radar/prefilter.js';
@@ -26,7 +28,14 @@ async function main(): Promise<void> {
     model: config.anthropicModel,
     profile: config.classifier.profile,
   });
-  const { bot, notifier } = createBot(config.telegram.botToken, config.telegram.ownerId);
+  const { bot, notifier } = createBot(config.telegram.botToken, config.telegram.ownerId, (data, fromId) =>
+    handleCallback(data, fromId, {
+      db,
+      ownerId: config.telegram.ownerId,
+      careerOpsDir: config.careerOpsDir,
+      capture: captureToCareerOps,
+    }),
+  );
 
   const lastReported = new Map<string, number>();
   let running = false;
