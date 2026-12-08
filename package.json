@@ -17,11 +17,13 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
     "dotenv": "^16.4.7",
     "yaml": "^2.7.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.10.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
