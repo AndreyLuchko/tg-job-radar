@@ -19,7 +19,9 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",
     "better-sqlite3": "^13.2.0",
+    "big-integer": "^1.6.52",
     "dotenv": "^16.4.7",
+    "telegram": "^2.26.22",
     "yaml": "^2.7.0",
     "zod": "^3.25.0"
   },

@@ -17,8 +17,8 @@ careerOpsDir: /Users/<you>/Desktop/HOME/career-ops
 
 telegram:
   # The Telegram folder containing channels to monitor.
-  # Default: Робота
-  # folderTitle: Робота
+  # Must match the folder name in Telegram exactly. Default: Робота
+  folderTitle: Робота
 
 classifier:
   # Paste a short profile of yourself here: your stack, desired role,

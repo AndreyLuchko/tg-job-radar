@@ -77,43 +77,47 @@ const EnvSchema = z.object({
   ANTHROPIC_API_KEY: z.string(),
 });
 
+// Optional field that also accepts null: a YAML key whose children are all
+// commented out parses to null, which should behave like an absent key.
+const nullable = <T extends z.ZodTypeAny>(s: T) => z.preprocess(v => v ?? undefined, s.optional());
+
 const YamlSchema = z.object({
   careerOpsDir: z.string(),
   dbPath: z.string().optional(),
   anthropicModel: z.string().optional(),
-  telegram: z
-    .object({
+  telegram: nullable(
+    z.object({
       folderTitle: z.string().optional(),
-    })
-    .optional(),
-  radar: z
-    .object({
+    }),
+  ),
+  radar: nullable(
+    z.object({
       intervalMinutes: z.number().optional(),
       maxMessagesPerChannel: z.number().optional(),
-      extraKeywords: z
-        .object({
-          positive: z.array(z.string()).optional(),
-          negative: z.array(z.string()).optional(),
-        })
-        .optional(),
-    })
-    .optional(),
+      extraKeywords: nullable(
+        z.object({
+          positive: nullable(z.array(z.string())),
+          negative: nullable(z.array(z.string())),
+        }),
+      ),
+    }),
+  ),
   classifier: z
     .object({
       profile: z.string(),
       minScore: z.number().optional(),
     }),
-  discovery: z
-    .object({
+  discovery: nullable(
+    z.object({
       enabled: z.boolean().optional(),
       dayOfWeek: z.number().optional(),
       hour: z.number().optional(),
-      searchQueries: z.array(z.string()).optional(),
-      spamWords: z.array(z.string()).optional(),
+      searchQueries: nullable(z.array(z.string())),
+      spamWords: nullable(z.array(z.string())),
       maxChannelsPerRun: z.number().optional(),
       delayMs: z.number().optional(),
-    })
-    .optional(),
+    }),
+  ),
 });
 
 // ---------------------------------------------------------------------------
