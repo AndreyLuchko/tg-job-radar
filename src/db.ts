@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { CandidateRef } from './discovery/candidates.js';
 import type { PostStatus, RawPost, StoredPost, Verdict } from './types.js';
 
 /**
@@ -39,6 +40,19 @@ export const MIGRATIONS: string[] = [
     seen_at TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE candidates (
+    key TEXT PRIMARY KEY,
+    username TEXT,
+    channel_id TEXT,
+    source TEXT NOT NULL,
+    mentions INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'new',
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    status_changed_at TEXT
+  );
+  `,
 ];
 
 export interface Db {
@@ -56,6 +70,9 @@ export interface Db {
   setMeta(key: string, value: string): void;
   isReportSeen(name: string): boolean;
   markReportSeen(name: string): void;
+  bumpCandidate(ref: CandidateRef, now: Date): void;
+  listCandidates(minMentions: number, limit: number): (CandidateRef & { mentions: number })[];
+  setCandidateStatus(key: string, status: 'reported' | 'ignored', now: Date): void;
   close(): void;
 }
 
@@ -134,6 +151,19 @@ export function openDb(path: string): Db {
   );
   const reportSeen = db.prepare('SELECT 1 FROM reports_seen WHERE name = ?');
   const reportMark = db.prepare('INSERT OR IGNORE INTO reports_seen (name, seen_at) VALUES (?, ?)');
+  const bump = db.prepare(
+    `INSERT INTO candidates (key, username, channel_id, source, mentions, status, first_seen, last_seen)
+     VALUES (?, ?, ?, ?, 1, 'new', ?, ?)
+     ON CONFLICT(key) DO UPDATE SET mentions = mentions + 1, last_seen = excluded.last_seen`,
+  );
+  const listCands = db.prepare(
+    `SELECT key, username, channel_id, source, mentions FROM candidates
+     WHERE status = 'new' AND mentions >= ?
+     ORDER BY mentions DESC, last_seen DESC LIMIT ?`,
+  );
+  const setCandStatus = db.prepare(
+    'UPDATE candidates SET status = ?, status_changed_at = ? WHERE key = ?',
+  );
 
   return {
     getLastMessageId(channelId) {
@@ -190,6 +220,29 @@ export function openDb(path: string): Db {
     },
     markReportSeen(name) {
       reportMark.run(name, new Date().toISOString());
+    },
+    bumpCandidate(ref, now) {
+      const iso = now.toISOString();
+      bump.run(ref.key, ref.username, ref.channelId, ref.source, iso, iso);
+    },
+    listCandidates(minMentions, limit) {
+      const rows = listCands.all(minMentions, limit) as {
+        key: string;
+        username: string | null;
+        channel_id: string | null;
+        source: CandidateRef['source'];
+        mentions: number;
+      }[];
+      return rows.map((r) => ({
+        key: r.key,
+        username: r.username,
+        channelId: r.channel_id,
+        source: r.source,
+        mentions: r.mentions,
+      }));
+    },
+    setCandidateStatus(key, status, now) {
+      setCandStatus.run(status, now.toISOString(), key);
     },
     close() {
       db.close();

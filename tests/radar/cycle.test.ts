@@ -83,6 +83,43 @@ describe('runRadarCycle', () => {
     expect(stats).toMatchObject({ channels: 1, fetched: 2, passedPrefilter: 1, classified: 1, relevant: 1, errors: 0 });
   });
 
+  test('post failing the prefilter still bumps its candidates', async () => {
+    db.setLastMessageId('c1', 0);
+    const src = new FakeSource({
+      channels: [ch],
+      posts: [makePost({ channelId: 'c1', messageId: 1, text: 'hi @Cool_Channel', forwardedFromChannelId: '55' })],
+    });
+    const stats = await runRadarCycle(deps(src));
+    expect(stats.passedPrefilter).toBe(0);
+    expect(db.listCandidates(1, 10).map((c) => c.key).sort()).toEqual(['@cool_channel', 'id:55']);
+  });
+
+  test('folder channels are known and not collected', async () => {
+    db.setLastMessageId('c1', 0);
+    const src = new FakeSource({
+      channels: [ch],
+      posts: [makePost({ channelId: 'c1', messageId: 1, text: '@Jobs t.me/jobs', forwardedFromChannelId: 'c1' })],
+    });
+    await runRadarCycle(deps(src));
+    expect(db.listCandidates(1, 10)).toEqual([]);
+  });
+
+  test('candidate collection failure does not stall channel reading', async () => {
+    db.setLastMessageId('c1', 0);
+    db.bumpCandidate = () => {
+      throw new Error('boom');
+    };
+    const logs: string[] = [];
+    const src = new FakeSource({
+      channels: [ch],
+      posts: [post('c1', 1, 'React developer @Some_Chan'), post('c1', 2, 'Frontend dev @Other_Chan')],
+    });
+    await runRadarCycle(deps(src, { log: (m) => logs.push(m) }));
+    expect(db.getLastMessageId('c1')).toBe(2);
+    expect(db.listPending(10).length + notifier.sent.length).toBe(2);
+    expect(logs.filter((l) => l.startsWith('candidate error: boom'))).toHaveLength(2);
+  });
+
   test('low score is not notified', async () => {
     db.setLastMessageId('c1', 0);
     classifier.result = verdict({ score: 2 });

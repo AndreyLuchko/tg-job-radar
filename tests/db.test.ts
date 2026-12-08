@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -124,4 +124,34 @@ test('reports seen tracking is idempotent', () => {
   d.markReportSeen('001-a.md');
   expect(d.isReportSeen('001-a.md')).toBe(true);
   d.close();
+});
+
+describe('candidates', () => {
+  const ref = { key: '@remote_dev', username: 'remote_dev', channelId: null, source: 'mention' as const };
+  const t1 = new Date('2026-01-01T00:00:00.000Z');
+  const t2 = new Date('2026-01-02T00:00:00.000Z');
+
+  test('bump twice gives mentions 2, listed; ignored is not listed', () => {
+    db.bumpCandidate(ref, t1);
+    expect(db.listCandidates(2, 10)).toEqual([]);
+    db.bumpCandidate({ ...ref, source: 'link' }, t2);
+    expect(db.listCandidates(2, 10)).toEqual([{ ...ref, mentions: 2 }]);
+    db.setCandidateStatus(ref.key, 'ignored', t2);
+    expect(db.listCandidates(2, 10)).toEqual([]);
+  });
+
+  test('bump keeps status; ordering by mentions then last_seen; limit', () => {
+    const b = { key: 'id:9', username: null, channelId: '9', source: 'forward' as const };
+    const c = { key: '@third_ch', username: 'third_ch', channelId: null, source: 'link' as const };
+    db.bumpCandidate(ref, t1);
+    db.bumpCandidate(b, t1);
+    db.bumpCandidate(b, t1);
+    db.bumpCandidate(c, t2);
+    db.bumpCandidate(c, t2);
+    expect(db.listCandidates(1, 10).map((x) => x.key)).toEqual(['@third_ch', 'id:9', '@remote_dev']);
+    expect(db.listCandidates(1, 1).map((x) => x.key)).toEqual(['@third_ch']);
+    db.setCandidateStatus('id:9', 'reported', t2);
+    db.bumpCandidate(b, t2);
+    expect(db.listCandidates(1, 10).map((x) => x.key)).toEqual(['@third_ch', '@remote_dev']);
+  });
 });

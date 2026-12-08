@@ -3,6 +3,7 @@ import type { Db } from '../db.js';
 import type { Notifier } from '../bot/bot.js';
 import type { TelegramSource } from '../telegram/userbot.js';
 import type { ChannelRef } from '../types.js';
+import { extractCandidates } from '../discovery/candidates.js';
 import { runReportWatch } from '../careerops/reports.js';
 import { ClassifyError, type Classifier } from './classify.js';
 import { fingerprint } from './fingerprint.js';
@@ -34,7 +35,12 @@ function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-async function readChannel(deps: CycleDeps, ch: ChannelRef, stats: CycleStats): Promise<void> {
+async function readChannel(
+  deps: CycleDeps,
+  ch: ChannelRef,
+  stats: CycleStats,
+  known: Set<string>,
+): Promise<void> {
   const { source, db, titleMatches, config } = deps;
   const lastId = db.getLastMessageId(ch.id);
   if (lastId === null) {
@@ -45,6 +51,11 @@ async function readChannel(deps: CycleDeps, ch: ChannelRef, stats: CycleStats): 
   let maxId = lastId;
   for (const post of posts) {
     stats.fetched++;
+    try {
+      for (const ref of extractCandidates(post, known)) db.bumpCandidate(ref, new Date());
+    } catch (err) {
+      deps.log(`candidate error: ${errMsg(err)}`);
+    }
     if (passesPrefilter(post.text, titleMatches)) {
       stats.passedPrefilter++;
       const fp = fingerprint(post.text);
@@ -108,9 +119,14 @@ export async function runRadarCycle(deps: CycleDeps): Promise<CycleStats> {
 
   const channels = await deps.source.listFolderChannels(deps.config.telegram.folderTitle);
   stats.channels = channels.length;
+  const known = new Set<string>();
+  for (const ch of channels) {
+    known.add(`id:${ch.id}`);
+    if (ch.username) known.add(`@${ch.username.toLowerCase()}`);
+  }
   for (const ch of channels) {
     try {
-      await readChannel(deps, ch, stats);
+      await readChannel(deps, ch, stats, known);
     } catch (err) {
       stats.errors++;
       deps.log(`channel "${ch.title}" error: ${errMsg(err)}`);
