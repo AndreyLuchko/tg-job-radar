@@ -69,4 +69,29 @@ npm run build     # compile src/ → dist/
 
 ## Running on a Mac
 
-Build and deploy via launchd for automatic startup. See Task 10 in the implementation plan for the full setup instructions.
+The radar does not start at login. You start and stop it by hand (launchd, the macOS service manager, keeps it running in between):
+
+```bash
+npm run radar:start    # build with Node 24, render the plist, load it into launchd
+npm run radar:status   # running or not, pid, last 20 log lines
+npm run radar:stop     # unload it
+```
+
+The career-ops `/radar start|stop|status` command calls these same scripts.
+
+- `radar:start` finds Node 24 itself (`node` on PATH if it is v24, otherwise the newest `~/.nvm/versions/node/v24.*`) and rebuilds `dist/` every time.
+- It keeps running after you close the terminal, and restarts after a crash until you stop it.
+- It sleeps with the Mac and catches up on wake.
+- The plist stays in `dist/` and is never copied to `~/Library/LaunchAgents`, so after a reboot or logout the radar is gone until you start it again.
+- If a radar is already running outside launchd (for example `npm run once` or `tsx src/main.ts`), `radar:start` refuses: two copies would fight over the bot's updates. Stop that one first.
+- Logs: `tail -f logs/radar.log`. The plist contains no secrets; they stay in `.env`.
+
+### Scan summary at 09:00
+
+To get a Telegram message after the daily career-ops scan, append this to career-ops `run-scan.sh`:
+
+```bash
+PENDING=$(grep -c '^- \[ \]' data/pipeline.md)                                   # how many postings wait in the queue
+NODE24=$(ls -d "$HOME"/.nvm/versions/node/v24.*/bin/node | sort -t. -k2,2n -k3,3n | tail -1)              # newest installed Node 24
+"$NODE24" "$HOME/Desktop/HOME/tg-job-radar/dist/cli/notify.js" "🔎 Скан 09:00 завершено. У черзі pipeline: $PENDING" || true   # a failure never breaks the scan
+```

@@ -14,6 +14,10 @@
     "check:folder": "tsx src/cli/check-folder.ts",
     "once": "tsx src/main.ts --once",
     "notify": "tsx src/cli/notify.ts",
+    "plist": "tsx scripts/render-plist.ts",
+    "radar:start": "bash scripts/radar.sh start",
+    "radar:stop": "bash scripts/radar.sh stop",
+    "radar:status": "bash scripts/radar.sh status",
     "start": "node dist/main.js"
   },
   "dependencies": {
