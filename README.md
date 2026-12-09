@@ -11,15 +11,15 @@ Ukrainian and Moldovan IT vacancies are spread across dozens of Telegram channel
 ## How it works
 
 ```mermaid
-flowchart LR
-    A[Channels in the<br/>Telegram folder] -->|GramJS userbot,<br/>read-only| S[Split digest posts<br/>into vacancies]
-    S --> B[Keyword pre-filter<br/>UA / RU / RO / EN]
-    B --> C[Text fingerprint<br/>dedup]
-    C --> D[Claude Haiku<br/>structured output]
-    D -->|relevant, score ≥ 3| E[Owner-only bot<br/>grammY]
-    E -->|Evaluate| F[career-ops<br/>capture queue]
+flowchart TD
+    A[Channels in the Telegram folder] -->|GramJS userbot, read-only| S[Split digest posts into vacancies]
+    S --> B[Keyword pre-filter: UA / RU / RO / EN]
+    B --> C[Text fingerprint dedup]
+    C --> D[Claude Haiku, structured output]
+    D -->|relevant, score ≥ 3| E[Owner-only bot, grammY]
+    E -->|Evaluate| F[career-ops capture queue]
     F -->|new report| E
-    A -->|forwards, @mentions,<br/>t.me links| G[Weekly channel<br/>discovery digest]
+    A -->|forwards, @mentions, t.me links| G[Weekly channel discovery digest]
     G --> E
 ```
 
