@@ -84,6 +84,31 @@ describe('runRadarCycle', () => {
     expect(stats).toMatchObject({ channels: 1, fetched: 2, passedPrefilter: 1, classified: 1, relevant: 1, errors: 0 });
   });
 
+  test('a digest post is split and each matching vacancy is stored and notified on its own', async () => {
+    db.setLastMessageId('c1', 10);
+    const digest = [
+      '⚡️ Актуальні вакансії',
+      '',
+      '✨ Junior SEO Specialist',
+      'Компанія: SeoCo | Повністю віддалено | без досвіду | Fulltime',
+      '',
+      '✨ React Developer',
+      'Компанія: ReactCo | Повністю віддалено | без досвіду | Fulltime',
+      '',
+      '✨ Frontend Engineer',
+      'Компанія: FrontCo | Повністю віддалено | без досвіду | Fulltime',
+    ].join('\n');
+    const src = new FakeSource({ channels: [ch], posts: [makePost({ channelId: 'c1', messageId: 11, text: digest })] });
+    const stats = await runRadarCycle(deps(src));
+    expect(stats).toMatchObject({ fetched: 1, passedPrefilter: 2, classified: 2, relevant: 2 });
+    expect(classifier.calls.map((t) => t.split('\n')[0])).toEqual(['✨ React Developer', '✨ Frontend Engineer']);
+    expect(notifier.sent.map((p) => p.messageId)).toEqual([11, 11]);
+    expect(notifier.sent.map((p) => p.text)).toEqual([
+      '✨ React Developer\nКомпанія: ReactCo | Повністю віддалено | без досвіду | Fulltime',
+      '✨ Frontend Engineer\nКомпанія: FrontCo | Повністю віддалено | без досвіду | Fulltime',
+    ]);
+  });
+
   test('post failing the prefilter still bumps its candidates', async () => {
     db.setLastMessageId('c1', 0);
     const src = new FakeSource({

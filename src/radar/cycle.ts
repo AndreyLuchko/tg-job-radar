@@ -8,6 +8,7 @@ import { runReportWatch } from '../careerops/reports.js';
 import { ClassifyError, type Classifier } from './classify.js';
 import { fingerprint } from './fingerprint.js';
 import { passesPrefilter, type TitleMatcher } from './prefilter.js';
+import { splitDigest } from './split.js';
 
 export interface CycleDeps {
   source: TelegramSource;
@@ -63,11 +64,14 @@ async function readChannel(
     } catch (err) {
       deps.log(`candidate error: ${errMsg(err)}`);
     }
-    if (passesPrefilter(post.text, titleMatches)) {
+    // A digest post carries several vacancies; each one is filtered, deduplicated
+    // and stored on its own, with the digest's message id for the link.
+    for (const text of splitDigest(post.text)) {
+      if (!passesPrefilter(text, titleMatches)) continue;
       stats.passedPrefilter++;
-      const fp = fingerprint(post.text);
+      const fp = fingerprint(text);
       if (db.hasFingerprint(fp)) stats.duplicates++;
-      else db.insertPost(post, fp);
+      else db.insertPost({ ...post, text }, fp);
     }
     maxId = Math.max(maxId, post.messageId);
   }
