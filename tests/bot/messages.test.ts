@@ -31,6 +31,17 @@ describe('formatVacancy', () => {
     expect(lines[2]).toBe('Чому: Matches the stack');
     expect(lines[3]).toBe('https://t.me/jobs_channel/1');
   });
+  it('drops the dash when the company is unknown', () => {
+    const first = (c: string) => formatVacancy(storedPost({ verdict: verdict({ company: c }) })).split('\n')[0];
+    expect(first('')).toBe('🟡 Frontend Developer');
+    expect(first('   ')).toBe('🟡 Frontend Developer');
+  });
+  it('shows only the company when the title is unknown, and a placeholder when both are', () => {
+    const first = (t: string, c: string) =>
+      formatVacancy(storedPost({ verdict: verdict({ title: t, company: c }) })).split('\n')[0];
+    expect(first('', 'Acme')).toBe('🟡 Acme');
+    expect(first('', '')).toBe('🟡 Вакансія');
+  });
   it('does not throw on null verdict', () => {
     const txt = formatVacancy(storedPost({ verdict: null }));
     expect(txt.startsWith('🟡')).toBe(true);

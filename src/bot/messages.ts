@@ -38,12 +38,14 @@ export function formatVacancy(post: StoredPost): string {
   const v = post.verdict;
   const score = v?.score ?? 0;
   const icon = score >= 4 ? '🟢' : '🟡';
-  const title = escapeWithin(v?.title ?? '', MAX_FIELD_LENGTH);
-  const company = escapeWithin(v?.company ?? '', MAX_FIELD_LENGTH);
+  const title = escapeWithin((v?.title ?? '').trim(), MAX_FIELD_LENGTH);
+  const company = escapeWithin((v?.company ?? '').trim(), MAX_FIELD_LENGTH);
   const channel = escapeWithin(post.channelTitle, MAX_FIELD_LENGTH);
   const link = escapeHtml(postLink(post));
+  // The classifier returns "" for an unknown title or company: show only what is known.
+  const name = [title, company].filter((s) => s !== '').join(' — ') || 'Вакансія';
 
-  const head = `${icon} ${title} — ${company}\nКанал: ${channel} · оцінка ${score}/5\nЧому: `;
+  const head = `${icon} ${name}\nКанал: ${channel} · оцінка ${score}/5\nЧому: `;
   const tail = `\n${link}`;
   const budget = MAX_MESSAGE_LENGTH - head.length - tail.length;
   return head + escapeWithin(v?.reason ?? '', Math.max(0, budget)) + tail;
