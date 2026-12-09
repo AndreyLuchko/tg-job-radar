@@ -10,6 +10,7 @@ import { createHaikuClassifier } from './radar/classify.js';
 import { loadCareerOpsTitleFilter } from './radar/prefilter.js';
 import { runRadarCycle } from './radar/cycle.js';
 import { isDiscoveryDue, runDiscovery } from './discovery/score.js';
+import { announceStart, createShutdown } from './lifecycle.js';
 import { errorKey, shouldReportError } from './errors.js';
 
 const ERROR_REPORT_WINDOW_MS = 6 * 60 * 60 * 1000;
@@ -40,6 +41,8 @@ async function main(): Promise<void> {
 
   const lastReported = new Map<string, number>();
   let running = false;
+  let stopping = false;
+  let inFlight: Promise<unknown> | null = null;
 
   async function reportError(msg: string): Promise<void> {
     if (shouldReportError(errorKey(msg), new Date(), lastReported, ERROR_REPORT_WINDOW_MS)) {
@@ -47,7 +50,17 @@ async function main(): Promise<void> {
     }
   }
 
-  async function cycle(): Promise<ReturnType<typeof runRadarCycle> | null> {
+  function cycle(): Promise<ReturnType<typeof runRadarCycle> | null> {
+    if (stopping) return Promise.resolve(null);
+    const p = runCycle();
+    inFlight = p;
+    void p.finally(() => {
+      if (inFlight === p) inFlight = null;
+    });
+    return p;
+  }
+
+  async function runCycle(): Promise<ReturnType<typeof runRadarCycle> | null> {
     if (running) {
       log('previous cycle still running, skipping');
       return null;
@@ -88,8 +101,40 @@ async function main(): Promise<void> {
   }
 
   bot.start({ onStart: () => log('bot started') }).catch((err) => log(`bot stopped: ${String(err)}`));
+  let timer: NodeJS.Timeout | undefined;
+  const shutdown = createShutdown({
+    notifier,
+    log,
+    exit: (code) => process.exit(code),
+    timeoutMs: 3000,
+    onBegin: () => {
+      stopping = true;
+      if (timer) clearInterval(timer);
+    },
+    stop: async () => {
+      if (timer) clearInterval(timer);
+      if (inFlight) {
+        let waitTimer: NodeJS.Timeout | undefined;
+        const limit = new Promise<void>((r) => {
+          waitTimer = setTimeout(() => {
+            log('in-flight cycle did not finish in time');
+            r();
+          }, 8000);
+        });
+        await Promise.race([inFlight.then(() => undefined, () => undefined), limit]);
+        clearTimeout(waitTimer);
+      }
+      await bot.stop().catch((e) => log(`bot.stop failed: ${String(e)}`));
+      await client.disconnect().catch((e) => log(`client.disconnect failed: ${String(e)}`));
+      db.close();
+    },
+  });
+  process.on('SIGTERM', () => void shutdown());
+  process.on('SIGINT', () => void shutdown());
+
+  timer = setInterval(() => void cycle(), config.radar.intervalMinutes * 60_000);
+  await announceStart(notifier, log, db, new Date());
   await cycle();
-  setInterval(() => void cycle(), config.radar.intervalMinutes * 60_000);
 }
 
 main().catch((err) => {

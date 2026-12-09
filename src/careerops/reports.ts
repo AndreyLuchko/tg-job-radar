@@ -15,6 +15,8 @@ export interface ReportSummary {
 }
 
 const REPORT_FILE = /^\d{3,}-.+\.md$/;
+/** career-ops writes `NNN-RESERVED.md` (a JSON lock) before the real report; it is not a report. */
+const RESERVED_FILE = /-RESERVED\.md$/i;
 const INIT_KEY = 'reports:initialized';
 
 function machineSummary(markdown: string): Record<string, unknown> {
@@ -63,7 +65,7 @@ export function parseReport(file: string, markdown: string): ReportSummary {
 export function findNewReports(reportsDir: string, isSeen: (name: string) => boolean): string[] {
   if (!existsSync(reportsDir)) return [];
   return readdirSync(reportsDir)
-    .filter((f) => REPORT_FILE.test(f) && !isSeen(f))
+    .filter((f) => REPORT_FILE.test(f) && !RESERVED_FILE.test(f) && !isSeen(f))
     .sort();
 }
 

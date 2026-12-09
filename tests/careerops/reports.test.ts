@@ -80,6 +80,13 @@ describe('findNewReports', () => {
     expect(findNewReports(reportsDir, () => false)).toEqual(['001-a.md', '002-b.md']);
     expect(findNewReports(path.join(root, 'nope'), () => false)).toEqual([]);
   });
+
+  test('skips RESERVED placeholder files (case-insensitive)', () => {
+    add('489-RESERVED.md', '{"pid":1}');
+    add('490-reserved.md', '{"pid":2}');
+    add('491-real.md');
+    expect(findNewReports(reportsDir, () => false)).toEqual(['491-real.md']);
+  });
 });
 
 describe('runReportWatch', () => {
@@ -109,6 +116,17 @@ describe('runReportWatch', () => {
     add('pattern-analysis-2026-11-27.md');
     expect(await watch()).toBe(0);
     expect(notifier.texts).toHaveLength(0);
+  });
+
+  test('sends only the real report when a RESERVED placeholder exists too', async () => {
+    await watch();
+    add('489-RESERVED.md', '{"pid":1,"token":"x","created_at":"2026-12-09"}');
+    add('489-sky-md-2026-12-09.md');
+    expect(await watch()).toBe(1);
+    expect(notifier.texts).toHaveLength(1);
+    expect(notifier.texts[0]).toContain('489-sky-md-2026-12-09.md');
+    expect(notifier.texts[0]).not.toContain('RESERVED');
+    expect(db.isReportSeen('489-RESERVED.md')).toBe(false);
   });
 
   test('missing reports dir does not throw', async () => {

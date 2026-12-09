@@ -1,6 +1,6 @@
 # tg-job-radar
 
-A personal Telegram job radar. It reads the channels in the «Робота» folder, sends matching vacancies to the owner with buttons, queues chosen ones into career-ops, reports new career-ops evaluation reports, and suggests new channels once a week.
+A personal Telegram job radar. It reads the channels in the «Работа» folder, sends matching vacancies to the owner with buttons, queues chosen ones into career-ops, reports new career-ops evaluation reports, and suggests new channels once a week.
 
 ## Requirements
 
