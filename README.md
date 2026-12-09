@@ -1,14 +1,62 @@
 # tg-job-radar
 
-A personal Telegram job radar. It reads the channels in the «Работа» folder, sends matching vacancies to the owner with buttons, queues chosen ones into career-ops, reports new career-ops evaluation reports, and suggests new channels once a week.
+A personal Telegram job radar. It reads every channel in one Telegram folder, lets Claude Haiku pick the vacancies that fit my profile, and sends them to me through a bot with **Evaluate / Skip** buttons. Evaluate queues the post into [career-ops](https://github.com/career-ops-hq/career-ops) for a full evaluation.
+
+![Vacancy notification with Evaluate / Skip buttons](docs/images/notification.png)
+
+## Why
+
+Ukrainian and Moldovan IT vacancies are spread across dozens of Telegram channels. Reading them by hand took time, and good posts got lost between reposts and spam. The radar reads the channels for me every 30 minutes and shows only the posts worth a look.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Channels in the<br/>Telegram folder] -->|GramJS userbot,<br/>read-only| S[Split digest posts<br/>into vacancies]
+    S --> B[Keyword pre-filter<br/>UA / RU / RO / EN]
+    B --> C[Text fingerprint<br/>dedup]
+    C --> D[Claude Haiku<br/>structured output]
+    D -->|relevant, score ≥ 3| E[Owner-only bot<br/>grammY]
+    E -->|Evaluate| F[career-ops<br/>capture queue]
+    F -->|new report| E
+    A -->|forwards, @mentions,<br/>t.me links| G[Weekly channel<br/>discovery digest]
+    G --> E
+```
+
+1. **Read.** A read-only GramJS userbot lists the channels in the folder and fetches new posts since the last run (up to 200 per channel).
+2. **Split digests.** Some channels post 5–10 vacancies in one message. A post with two or more «Компанія: / Company: …» lines is split into one item per vacancy, and every later step runs on each item.
+3. **Pre-filter.** A keyword filter drops posts that are clearly not for me. It reuses career-ops' title filter and adds Ukrainian, Russian and Romanian keywords.
+4. **Dedup.** A normalized text fingerprint skips the same vacancy reposted in several channels.
+5. **Classify.** Claude Haiku reads each remaining post against a short profile and returns structured output, validated by a Zod schema: relevant or not, fit score 1–5, title, company and a one-line reason.
+6. **Notify.** The bot sends each relevant post with a link to the original and two buttons. Only the owner's Telegram user id can press them.
+7. **Queue.** Evaluate hands the post to career-ops (`capture-jd`). When career-ops writes a new evaluation report, the bot sends its score and decision.
+8. **Discover.** Once a week the radar collects channels mentioned or forwarded in my channels, runs a few Telegram searches, scores each candidate by activity and by its share of relevant, duplicate and spam posts, and sends a digest.
+
+
+## Key decisions
+
+- **Cheap filters before the LLM.** Keywords and fingerprints run first, so Claude only sees posts that could matter. This keeps the API cost low.
+- **Structured output, not free text.** The classifier answers through a Zod schema. A refusal or an invalid answer is stored as not relevant instead of breaking the cycle.
+- **Read-only userbot, owner-only bot.** The userbot never writes to channels. The bot ignores everyone except the owner.
+- **Secrets stay local.** Tokens and the Telegram session live in `.env`; `config.yml` and `*.session` are gitignored.
+- **One running copy.** A second radar process is refused, so two copies never fight over the bot's updates.
+- **Errors are throttled.** The bot reports a failing cycle once per 6 hours per error, not every 30 minutes.
+
+## Tech stack
+
+TypeScript (strict, ESM) · Node.js 24 · GramJS (Telegram client API) · grammY (Bot API) · Anthropic API (Claude Haiku) · Zod · SQLite (better-sqlite3) · Vitest · launchd (macOS)
+
+**Tests:** 165 tests in 19 files (Vitest), with fakes for Telegram, the classifier and the bot.
+
+Built with Claude Code (agentic workflow) from a written implementation plan: [docs/superpowers/plans/2026-12-07-tg-job-radar.md](docs/superpowers/plans/2026-12-07-tg-job-radar.md).
 
 ## Requirements
 
 - Node 24 (`nvm use 24`)
-- An account on Telegram with channels organized in a «Робота» folder
+- A Telegram account with the channels to watch in one folder (default name: «Робота»)
 - A Telegram bot created via @BotFather
-- An Anthropic API key (for Claude Haiku classification)
-- A [career-ops](https://github.com/AndriiLuchko/career-ops) checkout
+- An Anthropic API key
+- A [career-ops](https://github.com/career-ops-hq/career-ops) checkout (the radar reads its title filter and writes to its capture queue)
 
 ## Setup
 
@@ -21,11 +69,11 @@ A personal Telegram job radar. It reads the channels in the «Работа» fol
 2. Copy and fill in the config files:
 
    ```bash
-   cp .env.example .env        # fill in your secrets
-   cp config.example.yml config.yml  # fill in your profile and paths
+   cp .env.example .env              # secrets
+   cp config.example.yml config.yml  # your profile, folder name, career-ops path
    ```
 
-3. Log in to Telegram (one-time):
+3. Log in to Telegram (one time):
 
    ```bash
    npm run login
@@ -33,7 +81,7 @@ A personal Telegram job radar. It reads the channels in the «Работа» fol
 
    Paste the printed session string into `.env` as `TG_SESSION`.
 
-4. Verify the folder is detected:
+4. Check that the folder is found:
 
    ```bash
    npm run check:folder
@@ -41,22 +89,36 @@ A personal Telegram job radar. It reads the channels in the «Работа» fol
 
 ## Usage
 
-Run one cycle (useful for testing):
-
 ```bash
-npm run once
+npm run once                          # run one cycle (for testing)
+npm start                             # run the long-lived process
+npm run notify -- "Your message here" # send a text to the owner bot
 ```
 
-Start the long-running process:
+## Running on a Mac
+
+The radar does not start at login. You start and stop it by hand; launchd keeps it running in between.
 
 ```bash
-npm start
+npm run radar:start    # build with Node 24, render the plist, load it into launchd
+npm run radar:status   # running or not, pid, last 20 log lines
+npm run radar:stop     # unload it
 ```
 
-Send a text message to the owner bot:
+- `radar:start` finds Node 24 itself (`node` on PATH if it is v24, otherwise the newest `~/.nvm/versions/node/v24.*`) and rebuilds `dist/` every time.
+- It keeps running after you close the terminal and restarts after a crash until you stop it.
+- It sleeps with the Mac and catches up on wake.
+- The plist stays in `dist/` and is never copied to `~/Library/LaunchAgents`, so after a reboot or logout the radar is off until you start it again.
+- If a radar already runs outside launchd (`npm run once`, `tsx src/main.ts`), `radar:start` refuses. Stop that one first.
+- Logs: `tail -f logs/radar.log`. The plist contains no secrets.
+
+### Optional: a message after a scheduled scan
+
+Any script can message you through the bot. For example, at the end of a daily career-ops scan:
 
 ```bash
-npm run notify -- "Your message here"
+PENDING=$(grep -c '^- \[ \]' data/pipeline.md)
+node /path/to/tg-job-radar/dist/cli/notify.js "Scan finished. Pipeline queue: $PENDING" || true
 ```
 
 ## Development
@@ -65,33 +127,4 @@ npm run notify -- "Your message here"
 npm test          # run all tests
 npm run typecheck # check TypeScript
 npm run build     # compile src/ → dist/
-```
-
-## Running on a Mac
-
-The radar does not start at login. You start and stop it by hand (launchd, the macOS service manager, keeps it running in between):
-
-```bash
-npm run radar:start    # build with Node 24, render the plist, load it into launchd
-npm run radar:status   # running or not, pid, last 20 log lines
-npm run radar:stop     # unload it
-```
-
-The career-ops `/radar start|stop|status` command calls these same scripts.
-
-- `radar:start` finds Node 24 itself (`node` on PATH if it is v24, otherwise the newest `~/.nvm/versions/node/v24.*`) and rebuilds `dist/` every time.
-- It keeps running after you close the terminal, and restarts after a crash until you stop it.
-- It sleeps with the Mac and catches up on wake.
-- The plist stays in `dist/` and is never copied to `~/Library/LaunchAgents`, so after a reboot or logout the radar is gone until you start it again.
-- If a radar is already running outside launchd (for example `npm run once` or `tsx src/main.ts`), `radar:start` refuses: two copies would fight over the bot's updates. Stop that one first.
-- Logs: `tail -f logs/radar.log`. The plist contains no secrets; they stay in `.env`.
-
-### Scan summary at 09:00
-
-To get a Telegram message after the daily career-ops scan, append this to career-ops `run-scan.sh`:
-
-```bash
-PENDING=$(grep -c '^- \[ \]' data/pipeline.md)                                   # how many postings wait in the queue
-NODE24=$(ls -d "$HOME"/.nvm/versions/node/v24.*/bin/node | sort -t. -k2,2n -k3,3n | tail -1)              # newest installed Node 24
-"$NODE24" "$HOME/Desktop/HOME/tg-job-radar/dist/cli/notify.js" "🔎 Скан 09:00 завершено. У черзі pipeline: $PENDING" || true   # a failure never breaks the scan
 ```
