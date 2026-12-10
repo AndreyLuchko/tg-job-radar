@@ -1,0 +1,14 @@
+%%{init: {"flowchart": {"wrappingWidth": 400, "padding": 12, "nodeSpacing": 40, "rankSpacing": 45}}}%%
+%% Source for how-it-works-{light,dark}.png. Re-render with @mermaid-js/mermaid-cli:
+%% npx mmdc -i how-it-works.mmd -o how-it-works-light.png -t default -b white -s 2
+%% npx mmdc -i how-it-works.mmd -o how-it-works-dark.png -t dark -b '#0d1117' -s 2
+flowchart TD
+    A["Channels in the<br/>Telegram folder"] -->|"read-only<br/>userbot"| S["Split digest posts<br/>into vacancies"]
+    S --> B["Keyword pre-filter<br/>UA · RU · RO · EN"]
+    B --> C["Text fingerprint<br/>dedup"]
+    C --> D["Claude Haiku<br/>structured output"]
+    D -->|"relevant,<br/>score ≥ 3"| E["Owner-only bot<br/>(grammY)"]
+    E -->|Evaluate| F["career-ops<br/>capture queue"]
+    F -->|"new report"| E
+    A -->|"forwards,<br/>@mentions,<br/>t.me links"| G["Weekly channel<br/>discovery digest"]
+    G --> E

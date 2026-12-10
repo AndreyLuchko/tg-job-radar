@@ -10,18 +10,14 @@ Ukrainian and Moldovan IT vacancies are spread across dozens of Telegram channel
 
 ## How it works
 
-```mermaid
-flowchart TD
-    A[Channels in the Telegram folder] -->|GramJS userbot, read-only| S[Split digest posts into vacancies]
-    S --> B[Keyword pre-filter: UA / RU / RO / EN]
-    B --> C[Text fingerprint dedup]
-    C --> D[Claude Haiku, structured output]
-    D -->|relevant, score ≥ 3| E[Owner-only bot, grammY]
-    E -->|Evaluate| F[career-ops capture queue]
-    F -->|new report| E
-    A -->|forwards, @mentions, t.me links| G[Weekly channel discovery digest]
-    G --> E
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.png">
+    <img src="docs/images/how-it-works-light.png" width="372" alt="Flow: Telegram folder channels → split digests → keyword pre-filter → fingerprint dedup → Claude Haiku → owner-only bot ⇄ career-ops queue; a weekly channel discovery digest also goes to the bot">
+  </picture>
+</p>
+
+<sub>Diagram source: [docs/images/how-it-works.mmd](docs/images/how-it-works.mmd)</sub>
 
 1. **Read.** A read-only GramJS userbot lists the channels in the folder and fetches new posts since the last run (up to 200 per channel).
 2. **Split digests.** Some channels post 5–10 vacancies in one message. A post with two or more «Компанія: / Company: …» lines is split into one item per vacancy, and every later step runs on each item.
