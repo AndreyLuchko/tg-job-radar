@@ -124,3 +124,7 @@ npm test          # run all tests
 npm run typecheck # check TypeScript
 npm run build     # compile src/ → dist/
 ```
+
+---
+
+© 2026 Andrii Luchko. All rights reserved. Contact me for reuse or licensing.
