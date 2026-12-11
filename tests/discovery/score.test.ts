@@ -109,7 +109,7 @@ describe('runDiscovery', () => {
     const entries = await runDiscovery(deps(src), { now: NOW });
     expect(entries.map((e) => e.channel.username)).toEqual(['good_jobs']);
     expect(notifier.texts).toHaveLength(1);
-    expect(notifier.texts[0]).toContain('@good_jobs — 4 постів/тиждень, 100% твоїх, 0% дублів');
+    expect(notifier.texts[0]).toContain('@good_jobs — 4 posts/week, 100% relevant, 0% duplicates');
     expect(db.listCandidates(1, 10).map((c) => c.key)).toEqual([]);
     expect(db.getMeta('discovery:lastRun')).toBe(NOW.toISOString());
     expect(src.calls).not.toContain('searchChannels');

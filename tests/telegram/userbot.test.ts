@@ -12,10 +12,10 @@ function fakeMsg(o: { id: number; message: string; date?: number; fwdFrom?: unkn
 
 describe('folderTitleText', () => {
   it('accepts a string', () => {
-    expect(folderTitleText('Робота')).toBe('Робота');
+    expect(folderTitleText('Jobs')).toBe('Jobs');
   });
   it('accepts a { text } object', () => {
-    expect(folderTitleText({ text: 'Робота', entities: [] })).toBe('Робота');
+    expect(folderTitleText({ text: 'Jobs', entities: [] })).toBe('Jobs');
   });
 });
 

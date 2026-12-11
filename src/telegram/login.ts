@@ -21,7 +21,7 @@ async function main(): Promise<void> {
       onError: (err) => console.error(err),
     });
     const session = client.session.save() as unknown as string;
-    console.log('\nГотово. Скопіюй цей рядок у .env як TG_SESSION=<рядок> (нікому його не показуй):\n');
+    console.log('\nDone. Copy this line into .env as TG_SESSION=<line> (never share it):\n');
     console.log(session);
   } finally {
     rl.close();

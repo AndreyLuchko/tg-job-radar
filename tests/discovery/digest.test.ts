@@ -8,12 +8,12 @@ describe('formatDigest', () => {
   test('header plus one line per channel, rounded percentages', () => {
     const entries: DigestEntry[] = [{ channel: { id: '1', username: 'good_jobs', title: 'Good' }, health, mentions: 3 }];
     expect(formatDigest(entries)).toBe(
-      '🔎 Нові канали на перевірку:\n@good_jobs — 12 постів/тиждень, 46% твоїх, 33% дублів',
+      '🔎 New channels to review:\n@good_jobs — 12 posts/week, 46% relevant, 33% duplicates',
     );
   });
 
   test('falls back to the title when there is no username', () => {
     const entries: DigestEntry[] = [{ channel: { id: '2', username: null, title: 'Private <Jobs>' }, health, mentions: 2 }];
-    expect(formatDigest(entries)).toContain('\nPrivate <Jobs> — 12 постів/тиждень');
+    expect(formatDigest(entries)).toContain('\nPrivate <Jobs> — 12 posts/week');
   });
 });

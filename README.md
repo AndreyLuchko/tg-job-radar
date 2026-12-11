@@ -49,7 +49,7 @@ Built with Claude Code (agentic workflow) from a written implementation plan: [d
 ## Requirements
 
 - Node 24 (`nvm use 24`)
-- A Telegram account with the channels to watch in one folder (default name: «Робота»)
+- A Telegram account with the channels to watch in one folder (default name: «Jobs»)
 - A Telegram bot created via @BotFather
 - An Anthropic API key
 - A [career-ops](https://github.com/career-ops-hq/career-ops) checkout (the radar reads its title filter and writes to its capture queue)

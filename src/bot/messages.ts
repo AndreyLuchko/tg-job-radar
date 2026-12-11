@@ -43,9 +43,9 @@ export function formatVacancy(post: StoredPost): string {
   const channel = escapeWithin(post.channelTitle, MAX_FIELD_LENGTH);
   const link = escapeHtml(postLink(post));
   // The classifier returns "" for an unknown title or company: show only what is known.
-  const name = [title, company].filter((s) => s !== '').join(' — ') || 'Вакансія';
+  const name = [title, company].filter((s) => s !== '').join(' — ') || 'Vacancy';
 
-  const head = `${icon} ${name}\nКанал: ${channel} · оцінка ${score}/5\nЧому: `;
+  const head = `${icon} ${name}\nChannel: ${channel} · score ${score}/5\nWhy: `;
   const tail = `\n${link}`;
   const budget = MAX_MESSAGE_LENGTH - head.length - tail.length;
   return head + escapeWithin(v?.reason ?? '', Math.max(0, budget)) + tail;
@@ -56,7 +56,7 @@ export function isOwner(fromId: number | undefined, ownerId: number): boolean {
 }
 
 export function vacancyKeyboard(postId: number): InlineKeyboard {
-  return new InlineKeyboard().text('Оцінити', `eval:${postId}`).text('Пропустити', `skip:${postId}`);
+  return new InlineKeyboard().text('Evaluate', `eval:${postId}`).text('Skip', `skip:${postId}`);
 }
 
 export function parseCallback(data: string): { action: 'eval' | 'skip'; postId: number } | null {

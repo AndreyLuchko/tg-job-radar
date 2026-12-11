@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A personal Telegram job radar. It reads the channels in the «Робота» folder, sends matching vacancies to the owner with buttons, queues chosen ones into career-ops, reports new career-ops evaluation reports, and suggests new channels once a week.
+**Goal:** A personal Telegram job radar. It reads the channels in the «Jobs» folder, sends matching vacancies to the owner with buttons, queues chosen ones into career-ops, reports new career-ops evaluation reports, and suggests new channels once a week.
 
-**Architecture:** One long-running Node process (launchd on a Mac now, a VPS later). It contains a read-only GramJS userbot, a grammY bot for notifications and buttons, and a cycle timer. Each cycle runs: folder channels → new posts → career-ops title-keyword filter → dedup (SQLite) → Claude Haiku classification → notification. The [Оцінити] button hands the post text to career-ops through its own `capture-jd.mjs`. The owner runs the deep evaluation (`/career-ops pipeline` via Remote Control), and the bot watches `reports/` and pushes the score when a new report appears.
+**Architecture:** One long-running Node process (launchd on a Mac now, a VPS later). It contains a read-only GramJS userbot, a grammY bot for notifications and buttons, and a cycle timer. Each cycle runs: folder channels → new posts → career-ops title-keyword filter → dedup (SQLite) → Claude Haiku classification → notification. The [Evaluate] button hands the post text to career-ops through its own `capture-jd.mjs`. The owner runs the deep evaluation (`/career-ops pipeline` via Remote Control), and the bot watches `reports/` and pushes the score when a new report appears.
 
 **Tech Stack:** Node 24, TypeScript (strict, ESM), npm, vitest, tsx; `telegram` (GramJS), `grammy`, `better-sqlite3`, `@anthropic-ai/sdk` + `zod`, `yaml`, `dotenv`.
 
@@ -12,12 +12,12 @@
 
 ## Specification
 
-1. Read every channel and group in the Telegram folder «Робота». Re-read the folder list every cycle, so a channel added to the folder is picked up with no config change.
+1. Read every channel and group in the Telegram folder «Jobs». Re-read the folder list every cycle, so a channel added to the folder is picked up with no config change.
 2. Read only new posts: remember the last message id per channel, and catch up after the Mac sleeps.
 3. Drop posts with career-ops's own title filter: `title_filter` from `{careerOpsDir}/portals.yml`, matched by `buildTitleFilter` from `{careerOpsDir}/title-keywords.mjs`. Extra Ukrainian, Russian and Romanian keywords (the channels are Ukrainian and Moldovan) come from `config.yml`. Then drop duplicates (the same text in another channel).
 4. Classify the rest with `claude-haiku-5-5`: relevant or not, score 1–5, role title, company, reason.
-5. Send relevant posts to the owner's bot chat with [Оцінити] / [Пропустити] buttons. The bot answers only the owner.
-6. [Оцінити] hands the post text to career-ops (`jds/` + one `data/pipeline.md` row) via `node capture-jd.mjs`. It makes no commit and runs no Claude.
+5. Send relevant posts to the owner's bot chat with [Evaluate] / [Skip] buttons. The bot answers only the owner.
+6. [Evaluate] hands the post text to career-ops (`jds/` + one `data/pipeline.md` row) via `node capture-jd.mjs`. It makes no commit and runs no Claude.
 7. A new file in career-ops `reports/` → a message with the score and decision.
 8. The 09:00 career-ops scan sends a short summary to the bot through the `notify` CLI.
 9. Discovery collects candidate channels from forwards, @mentions and t.me links in the owner's channels, from Telegram recommendations and from search. Once a week it checks them without joining: activity over 7 days, relevant share, duplicate share, spam signs. It then sends a digest. Only the owner adds channels to the folder.
@@ -141,7 +141,7 @@ npm scripts:
 - `login`, `check:folder`, `once`, `notify` run through `tsx`
 - `start` = `node dist/main.js`
 
-Defaults: `folderTitle: "Робота"`, `anthropicModel: "claude-haiku-5-5"`, `dbPath: "data/radar.db"`, `intervalMinutes: 30`, `maxMessagesPerChannel: 200`, `minScore: 3`, `discovery.dayOfWeek: 0` (Sunday), `hour: 10`, `maxChannelsPerRun: 10`, `delayMs: 3000`.
+Defaults: `folderTitle: "Jobs"`, `anthropicModel: "claude-haiku-5-5"`, `dbPath: "data/radar.db"`, `intervalMinutes: 30`, `maxMessagesPerChannel: 200`, `minScore: 3`, `discovery.dayOfWeek: 0` (Sunday), `hour: 10`, `maxChannelsPerRun: 10`, `delayMs: 3000`.
 
 `config.example.yml` fills every field:
 - `careerOpsDir: /Users/<you>/Desktop/HOME/career-ops`;
@@ -166,7 +166,7 @@ The owner copies the file to `config.yml` (gitignored) and fills in the profile.
 test('loadConfig reads env + yaml and applies defaults', () => {
   const cfg = loadConfig(fullEnv, fixture('config.min.yml')); // yml: careerOpsDir, profile, extraKeywords
   expect(cfg.telegram.apiId).toBe(12345);
-  expect(cfg.telegram.folderTitle).toBe('Робота');
+  expect(cfg.telegram.folderTitle).toBe('Jobs');
   expect(cfg.anthropicModel).toBe('claude-haiku-5-5');
   expect(cfg.radar.maxMessagesPerChannel).toBe(200);
   expect(cfg.radar.extraKeywords.positive).toContain('фронтенд');
@@ -396,8 +396,8 @@ Implementation:
 - [ ] **Step 1: Tests of the pure helpers**
 
 ```ts
-expect(folderTitleText('Робота')).toBe('Робота');
-expect(folderTitleText({ text: 'Робота', entities: [] })).toBe('Робота');
+expect(folderTitleText('Jobs')).toBe('Jobs');
+expect(folderTitleText({ text: 'Jobs', entities: [] })).toBe('Jobs');
 expect(toRawPost(fakeMsg({ id: 5, message: '' }), ch)).toBeNull();
 expect(toRawPost(fakeMsg({ id: 5, message: 'React job', date: 1733500000 }), ch)).toMatchObject({ messageId: 5, text: 'React job', channelId: ch.id });
 expect(toRawPost(fakeMsg({ id: 6, message: 'x', fwdFrom: { fromId: new Api.PeerChannel({ channelId: bigInt(777) }) } }), ch)?.forwardedFromChannelId).toBe('777');
@@ -408,7 +408,7 @@ expect(toRawPost(fakeMsg({ id: 6, message: 'x', fwdFrom: { fromId: new Api.PeerC
 - [ ] **Step 4:** `npm test && npm run typecheck` → PASS.
 - [ ] **Step 5: Manual check (owner)**
   - `npm run login` → paste the printed string into `.env` as `TG_SESSION`;
-  - `npm run check:folder` → the list matches the «Робота» folder in Telegram.
+  - `npm run check:folder` → the list matches the «Jobs» folder in Telegram.
 - [ ] **Step 6: Commit (owner)**
 
 ```bash
@@ -433,13 +433,13 @@ git commit -m "feat: read-only gramjs source and login script"
   - `postLink(p: { channelId: string; channelUsername: string | null; messageId: number }): string` — `https://t.me/{username}/{id}`, or `https://t.me/c/{channelId}/{id}` when there is no username
   - `formatVacancy(post: StoredPost): string` — HTML:
     - line 1: `🟢` (score ≥ 4) or `🟡`, then title — company;
-    - line 2: `Канал: … · оцінка N/5`;
-    - line 3: `Чому: …`;
+    - line 2: `Channel: … · score N/5`;
+    - line 3: `Why: …`;
     - line 4: the link;
     - every post-derived value escaped; total length ≤ 4000.
   - `interface Notifier { sendText(text: string): Promise<void>; sendVacancy(post: StoredPost): Promise<void> }`
   - `isOwner(fromId: number | undefined, ownerId: number): boolean`
-  - `createBot(token: string, ownerId: number): { bot: Bot; notifier: Notifier }` — `/start` replies «Радар працює» to the owner only
+  - `createBot(token: string, ownerId: number): { bot: Bot; notifier: Notifier }` — `/start` replies «Radar is running» to the owner only
 
 `notify.ts` reads text from argv or stdin, truncates it to 4000 characters and sends it with `bot.api.sendMessage(ownerId, …)`. It needs only `loadBotEnv` + `loadEnvFile`.
 
@@ -459,7 +459,7 @@ expect(isOwner(7, 7)).toBe(true); expect(isOwner(8, 7)).toBe(false); expect(isOw
 - [ ] **Step 2:** run → FAIL.
 - [ ] **Step 3:** Implement the three files.
 - [ ] **Step 4:** `npm test && npm run typecheck` → PASS.
-- [ ] **Step 5: Manual check (owner):** `npm run notify -- "Тест радара"` → the message arrives in the bot chat.
+- [ ] **Step 5: Manual check (owner):** `npm run notify -- "Radar test"` → the message arrives in the bot chat.
 - [ ] **Step 6: Commit (owner)**
 
 ```bash
@@ -533,7 +533,7 @@ git add src/radar/cycle.ts src/errors.ts src/main.ts tests/
 git commit -m "feat: radar cycle and main process"
 ```
 
-### Task 8: [Оцінити] / [Пропустити] buttons → career-ops queue
+### Task 8: [Evaluate] / [Skip] buttons → career-ops queue
 
 **Files:**
 - Create: `src/careerops/capture.ts`, `src/bot/callbacks.ts`
@@ -557,11 +557,11 @@ git commit -m "feat: radar cycle and main process"
 The capture command is `node capture-jd.mjs --url <postLink> --text-file - --json [--company C] [--role R]`. The post text goes in through stdin, with `cwd = careerOpsDir`. Empty company/role are left out. The result is the parsed JSON (`ok`, `duplicate`, `capture`).
 
 `handleCallback` logic:
-- not the owner → «Немає доступу», nothing changes;
-- unknown id → «Пост не знайдено»;
-- `eval` on a post already `queued` → «Вже в черзі»;
-- `eval` → capture → `setStatus(queued)` → line «📥 У черзі career-ops — запусти /career-ops pipeline у Remote Control»;
-- `skip` → `setStatus(skipped)` → «⏭ Пропущено».
+- not the owner → «Not allowed», nothing changes;
+- unknown id → «Post not found»;
+- `eval` on a post already `queued` → «Already queued»;
+- `eval` → capture → `setStatus(queued)` → line «📥 Queued in career-ops: run /career-ops pipeline in Remote Control»;
+- `skip` → `setStatus(skipped)` → «⏭ Skipped».
 
 The bot appends `appendLine` to the message (`editMessageText`) and answers the callback.
 
@@ -578,8 +578,8 @@ expect(exec.calls[0].args).not.toContain('--commit');
 expect(exec.calls[0].opts).toMatchObject({ cwd: '/co', input: 'JD' });
 // non-zero exit → { ok: false, error: stderr }
 // callbacks
-test('non-owner press does nothing', /* answer 'Немає доступу', capture not called, status unchanged */);
-test('double eval captures once', /* second call → 'Вже в черзі', capture called once */);
+test('non-owner press does nothing', /* answer 'Not allowed', capture not called, status unchanged */);
+test('double eval captures once', /* second call → 'Already queued', capture called once */);
 test('skip sets skipped', /* … */);
 expect(parseCallback('eval:12')).toEqual({ action: 'eval', postId: 12 });
 expect(parseCallback('eval:abc')).toBeNull(); expect(parseCallback('rm:1')).toBeNull();
@@ -588,7 +588,7 @@ expect(parseCallback('eval:abc')).toBeNull(); expect(parseCallback('rm:1')).toBe
 - [ ] **Step 2:** run → FAIL.
 - [ ] **Step 3:** Implement and wire.
 - [ ] **Step 4:** `npm test && npm run typecheck` → PASS.
-- [ ] **Step 5: Manual check (owner):** press [Оцінити] on a real notification → career-ops has a new file in `jds/` and a `- [ ] https://t.me/…` row in `data/pipeline.md`.
+- [ ] **Step 5: Manual check (owner):** press [Evaluate] on a real notification → career-ops has a new file in `jds/` and a `- [ ] https://t.me/…` row in `data/pipeline.md`.
 - [ ] **Step 6: Commit (owner)**
 
 ```bash
@@ -610,7 +610,7 @@ git commit -m "feat: evaluate/skip buttons queue posts into career-ops"
   - `ReportSummary { file: string; number: string; company: string; role: string; score: number | null; decision: string | null; url: string | null }`
   - `parseReport(file: string, markdown: string): ReportSummary` — reads the `## Machine Summary` yaml first (`company`, `role`, `score`, `final_decision`), and falls back to regexes over the header
   - `findNewReports(reportsDir: string, isSeen: (name: string) => boolean): string[]` — files matching `^\d{3,}-.+\.md$`, sorted
-  - `formatReport(r: ReportSummary): string` — `📊 Звіт #N — company: role`, `Оцінка: X/5 · decision`, the `reports/…` path, and a `з Telegram` tag when `url` starts with `https://t.me/`
+  - `formatReport(r: ReportSummary): string` — `📊 Report #N — company: role`, `Score: X/5 · decision`, the `reports/…` path, and a `from Telegram` tag when `url` starts with `https://t.me/`
   - `runReportWatch(deps: { db: Db; notifier: Notifier; careerOpsDir: string }): Promise<number>` — returns how many were sent. The **first run** (no `meta reports:initialized`) marks every existing report as seen and sends nothing.
 
 - [ ] **Step 1: Tests**
@@ -619,7 +619,7 @@ git commit -m "feat: evaluate/skip buttons queue posts into career-ops"
 const r = parseReport('483-acme-2026-12-08.md', read('report-sample.md'));
 expect(r).toMatchObject({ number: '483', company: 'Acme', score: 3.9, decision: 'Consider', url: 'https://t.me/it_jobs/77' });
 expect(parseReport('484-x.md', '# Evaluation\n**Score:** 2.5/5\n').score).toBe(2.5);   // no Machine Summary
-expect(formatReport(r)).toContain('з Telegram');
+expect(formatReport(r)).toContain('from Telegram');
 test('first watch marks existing reports seen and sends nothing', /* tmp dir with 3 reports → 0 sent */);
 test('new report after init is sent once', /* add file → 1 sent; repeat → 0 */);
 test('non-report files ignored', /* pattern-analysis-2026-11-27.md not sent */);
@@ -681,7 +681,7 @@ The owner appends this to career-ops `run-scan.sh` by hand:
 ```bash
 PENDING=$(grep -c '^- \[ \]' data/pipeline.md)                                   # how many postings wait in the queue
 NODE24=$(ls -d "$HOME"/.nvm/versions/node/v24.*/bin/node | tail -1)              # newest installed Node 24
-"$NODE24" "$HOME/Desktop/HOME/tg-job-radar/dist/cli/notify.js" "🔎 Скан 09:00 завершено. У черзі pipeline: $PENDING" || true   # send the summary; a failure never breaks the scan
+"$NODE24" "$HOME/Desktop/HOME/tg-job-radar/dist/cli/notify.js" "🔎 Scan 09:00 done. Pipeline queue: $PENDING" || true   # send the summary; a failure never breaks the scan
 ```
 
 - [ ] **Step 6: Commit (owner)**
@@ -752,7 +752,7 @@ git commit -m "feat: collect candidate channels from forwards and mentions"
   - `isWorthReporting(h: ChannelHealth): boolean` — rule: `postsLast7d >= 3 && relevantShare >= 0.2 && duplicateShare <= 0.7 && spamShare < 0.2`
   - `DigestEntry { channel: ChannelRef; health: ChannelHealth; mentions: number }`
   - `isDiscoveryDue(now: Date, lastRunIso: string | null, cfg: AppConfig['discovery']): boolean` — the configured day and hour have arrived and ≥ 6 days have passed since the last run
-  - `formatDigest(entries: DigestEntry[]): string` — `🔎 Нові канали на перевірку:`, then one line per channel: `@name — N постів/тиждень, X% твоїх, Y% дублів`
+  - `formatDigest(entries: DigestEntry[]): string` — `🔎 New channels to review:`, then one line per channel: `@name — N posts/week, X% relevant, Y% duplicates`
   - `runDiscovery(deps: CycleDeps): Promise<DigestEntry[]>`
 
 `runDiscovery` steps:

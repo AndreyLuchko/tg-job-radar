@@ -181,7 +181,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, configPath: string): AppConfi
       session: env['TG_SESSION'] as string,
       botToken: env['TG_BOT_TOKEN'] as string,
       ownerId,
-      folderTitle: yaml.telegram?.folderTitle ?? 'Робота',
+      folderTitle: yaml.telegram?.folderTitle ?? 'Jobs',
     },
     anthropicModel: yaml.anthropicModel ?? 'claude-haiku-5-5',
     careerOpsDir: yaml.careerOpsDir,

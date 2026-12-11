@@ -46,7 +46,7 @@ async function main(): Promise<void> {
 
   async function reportError(msg: string): Promise<void> {
     if (shouldReportError(errorKey(msg), new Date(), lastReported, ERROR_REPORT_WINDOW_MS)) {
-      await notifier.sendText(`Помилка радара: ${msg}`).catch((e) => log(`could not report error: ${String(e)}`));
+      await notifier.sendText(`Radar error: ${msg}`).catch((e) => log(`could not report error: ${String(e)}`));
     }
   }
 

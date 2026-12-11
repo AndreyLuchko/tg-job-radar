@@ -7,7 +7,7 @@ export function formatDigest(entries: DigestEntry[]): string {
   const lines = entries.map((e) => {
     const name = e.channel.username ? `@${e.channel.username}` : e.channel.title;
     const h = e.health;
-    return `${name} — ${h.postsLast7d} постів/тиждень, ${pct(h.relevantShare)}% твоїх, ${pct(h.duplicateShare)}% дублів`;
+    return `${name} — ${h.postsLast7d} posts/week, ${pct(h.relevantShare)}% relevant, ${pct(h.duplicateShare)}% duplicates`;
   });
-  return ['🔎 Нові канали на перевірку:', ...lines].join('\n');
+  return ['🔎 New channels to review:', ...lines].join('\n');
 }

@@ -1,7 +1,7 @@
 import type { Notifier } from './bot/bot.js';
 
-export const START_TEXT = '🟢 Радар запущено';
-export const STOP_TEXT = '🔴 Радар зупинено';
+export const START_TEXT = '🟢 Radar started';
+export const STOP_TEXT = '🔴 Radar stopped';
 
 export const START_NOTICE_KEY = 'lifecycle:lastStartNotice';
 export const START_NOTICE_WINDOW_MS = 10 * 60 * 1000;

@@ -20,7 +20,7 @@ describe('announceStart', () => {
     const s = memStore();
     await announceStart(n, noop, s, now);
     expect(n.texts).toEqual([START_TEXT]);
-    expect(START_TEXT).toBe('🟢 Радар запущено');
+    expect(START_TEXT).toBe('🟢 Radar started');
     expect(s.m.get(START_NOTICE_KEY)).toBe(now.toISOString());
   });
 
@@ -74,7 +74,7 @@ describe('createShutdown', () => {
     const { calls, shutdown } = setup(n);
     await shutdown();
     expect(n.texts).toEqual([STOP_TEXT]);
-    expect(STOP_TEXT).toBe('🔴 Радар зупинено');
+    expect(STOP_TEXT).toBe('🔴 Radar stopped');
     expect(calls).toEqual(['stop', 'exit:0']);
   });
 

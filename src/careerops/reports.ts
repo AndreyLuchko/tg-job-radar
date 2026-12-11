@@ -71,11 +71,11 @@ export function findNewReports(reportsDir: string, isSeen: (name: string) => boo
 
 /** Plain text: the notifier's sendText sends without a parse mode, so no HTML escaping. */
 export function formatReport(r: ReportSummary): string {
-  const head = `📊 Звіт #${r.number} — ${r.company}: ${r.role}`;
+  const head = `📊 Report #${r.number} — ${r.company}: ${r.role}`;
   const score = r.score === null ? '?' : String(r.score);
-  const verdict = `Оцінка: ${score}/5${r.decision ? ` · ${r.decision}` : ''}`;
+  const verdict = `Score: ${score}/5${r.decision ? ` · ${r.decision}` : ''}`;
   const lines = [head, verdict, `reports/${r.file}`];
-  if (r.url?.startsWith('https://t.me/')) lines.push('з Telegram');
+  if (r.url?.startsWith('https://t.me/')) lines.push('from Telegram');
   return lines.join('\n');
 }
 
@@ -106,7 +106,7 @@ export async function runReportWatch(deps: {
     try {
       text = formatReport(parseReport(file, readFileSync(join(dir, file), 'utf8')));
     } catch {
-      text = `📊 Звіт #${/^\d+/.exec(file)?.[0] ?? ''} — reports/${file}`;
+      text = `📊 Report #${/^\d+/.exec(file)?.[0] ?? ''} — reports/${file}`;
     }
     await notifier.sendText(text);
     db.markReportSeen(file);

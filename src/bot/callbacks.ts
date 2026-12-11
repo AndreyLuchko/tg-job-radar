@@ -15,8 +15,8 @@ export interface CallbackResult {
 }
 
 const MAX_ANSWER_LENGTH = 200;
-const FAIL_PREFIX = 'Не вдалося додати в career-ops';
-const ALREADY_QUEUED = 'Вже в черзі';
+const FAIL_PREFIX = 'Could not add to career-ops';
+const ALREADY_QUEUED = 'Already queued';
 
 /** Post ids whose capture is running right now; guards against double presses. */
 const inFlight = new Set<number>();
@@ -33,19 +33,19 @@ export async function handleCallback(
   fromId: number | undefined,
   deps: CallbackDeps,
 ): Promise<CallbackResult> {
-  if (!isOwner(fromId, deps.ownerId)) return { answer: 'Немає доступу' };
+  if (!isOwner(fromId, deps.ownerId)) return { answer: 'Not allowed' };
 
   const parsed = parseCallback(data);
-  if (!parsed) return { answer: 'Невідома дія' };
+  if (!parsed) return { answer: 'Unknown action' };
 
   const post = deps.db.getPost(parsed.postId);
-  if (!post) return { answer: 'Пост не знайдено' };
+  if (!post) return { answer: 'Post not found' };
 
   if (parsed.action === 'skip') {
     if (post.status === 'queued' || inFlight.has(post.id)) return { answer: ALREADY_QUEUED };
-    if (post.status === 'skipped') return { answer: 'Вже пропущено' };
+    if (post.status === 'skipped') return { answer: 'Already skipped' };
     deps.db.setStatus(post.id, 'skipped');
-    return { answer: 'Пропущено', appendLine: '⏭ Пропущено' };
+    return { answer: 'Skipped', appendLine: '⏭ Skipped' };
   }
 
   if (post.status === 'queued' || inFlight.has(post.id)) return { answer: ALREADY_QUEUED };
@@ -67,8 +67,8 @@ export async function handleCallback(
     if (!result.ok) return { answer: failureAnswer(result.error) };
     deps.db.setStatus(post.id, 'queued');
     return {
-      answer: 'Додано в чергу',
-      appendLine: '📥 У черзі career-ops — запусти /career-ops pipeline у Remote Control',
+      answer: 'Queued',
+      appendLine: '📥 Queued in career-ops: run /career-ops pipeline in Remote Control',
     };
   } finally {
     inFlight.delete(post.id);

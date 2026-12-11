@@ -31,7 +31,7 @@ const fullEnv: NodeJS.ProcessEnv = {
 test('loadConfig reads env + yaml and applies defaults', () => {
   const cfg = loadConfig(fullEnv, fixture('config.min.yml'));
   expect(cfg.telegram.apiId).toBe(12345);
-  expect(cfg.telegram.folderTitle).toBe('Робота');
+  expect(cfg.telegram.folderTitle).toBe('Jobs');
   expect(cfg.anthropicModel).toBe('claude-haiku-5-5');
   expect(cfg.radar.maxMessagesPerChannel).toBe(200);
   expect(cfg.radar.extraKeywords.positive).toContain('фронтенд');
@@ -56,10 +56,10 @@ test('loadBotEnv rejects partial-string TG_OWNER_ID like "7abc"', () => {
 test('null telegram block (only commented children) falls back to defaults', () => {
   const path = yamlFile(
     'null-telegram.yml',
-    'careerOpsDir: /tmp\ntelegram:\n  # folderTitle: Робота\nclassifier:\n  profile: p\n',
+    'careerOpsDir: /tmp\ntelegram:\n  # folderTitle: Jobs\nclassifier:\n  profile: p\n',
   );
   const cfg = loadConfig(fullEnv, path);
-  expect(cfg.telegram.folderTitle).toBe('Робота');
+  expect(cfg.telegram.folderTitle).toBe('Jobs');
 });
 
 test('null radar and discovery blocks fall back to defaults', () => {

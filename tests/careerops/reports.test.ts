@@ -58,15 +58,15 @@ describe('parseReport', () => {
 describe('formatReport', () => {
   test('includes number, score, path and Telegram tag', () => {
     const text = formatReport(parseReport('483-acme.md', sample));
-    expect(text).toContain('📊 Звіт #483 — Acme: Frontend Developer');
-    expect(text).toContain('Оцінка: 3.9/5 · Consider');
+    expect(text).toContain('📊 Report #483 — Acme: Frontend Developer');
+    expect(text).toContain('Score: 3.9/5 · Consider');
     expect(text).toContain('reports/483-acme.md');
-    expect(text).toContain('з Telegram');
+    expect(text).toContain('from Telegram');
   });
 
   test('no Telegram tag for other urls', () => {
     const text = formatReport({ ...parseReport('1-a.md', sample), url: 'https://example.com/x' });
-    expect(text).not.toContain('з Telegram');
+    expect(text).not.toContain('from Telegram');
   });
 });
 

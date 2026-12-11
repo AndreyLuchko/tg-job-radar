@@ -22,7 +22,7 @@ export function createBot(
 
   bot.command('start', async (ctx) => {
     if (!isOwner(ctx.from?.id, ownerId)) return;
-    await ctx.reply('Радар працює');
+    await ctx.reply('Radar is running');
   });
 
   bot.on('callback_query:data', async (ctx) => {
@@ -35,7 +35,7 @@ export function createBot(
       result = await onCallback(ctx.callbackQuery.data, ctx.from?.id);
     } catch (e) {
       console.error('callback handler failed', e);
-      result = { answer: 'Помилка' };
+      result = { answer: 'Error' };
     }
     const message = ctx.callbackQuery.message;
     if (result.appendLine && message && 'text' in message && message.text !== undefined) {

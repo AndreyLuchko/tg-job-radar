@@ -27,8 +27,8 @@ describe('formatVacancy', () => {
     const lines = formatVacancy(storedPost()).split('\n');
     expect(lines).toHaveLength(4);
     expect(lines[0]).toBe('🟡 Frontend Developer — Acme');
-    expect(lines[1]).toBe('Канал: Jobs Channel · оцінка 3/5');
-    expect(lines[2]).toBe('Чому: Matches the stack');
+    expect(lines[1]).toBe('Channel: Jobs Channel · score 3/5');
+    expect(lines[2]).toBe('Why: Matches the stack');
     expect(lines[3]).toBe('https://t.me/jobs_channel/1');
   });
   it('drops the dash when the company is unknown', () => {
@@ -40,12 +40,12 @@ describe('formatVacancy', () => {
     const first = (t: string, c: string) =>
       formatVacancy(storedPost({ verdict: verdict({ title: t, company: c }) })).split('\n')[0];
     expect(first('', 'Acme')).toBe('🟡 Acme');
-    expect(first('', '')).toBe('🟡 Вакансія');
+    expect(first('', '')).toBe('🟡 Vacancy');
   });
   it('does not throw on null verdict', () => {
     const txt = formatVacancy(storedPost({ verdict: null }));
     expect(txt.startsWith('🟡')).toBe(true);
-    expect(txt).toContain('оцінка 0/5');
+    expect(txt).toContain('score 0/5');
   });
   it('truncates long reason, keeps link', () => {
     const txt = formatVacancy(storedPost({ verdict: verdict({ reason: 'a'.repeat(10000) }) }));
@@ -116,8 +116,8 @@ describe('vacancyKeyboard', () => {
     const rows = vacancyKeyboard(5).inline_keyboard;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toEqual([
-      { text: 'Оцінити', callback_data: 'eval:5' },
-      { text: 'Пропустити', callback_data: 'skip:5' },
+      { text: 'Evaluate', callback_data: 'eval:5' },
+      { text: 'Skip', callback_data: 'skip:5' },
     ]);
   });
 });
