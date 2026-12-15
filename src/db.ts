@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { CandidateRef } from './discovery/candidates.js';
-import type { PostStatus, RawPost, StoredPost, Verdict } from './types.js';
+import type { PostLink, PostStatus, RawPost, StoredPost, Verdict } from './types.js';
 
 /**
  * Ordered list of schema migrations. Entry N is applied when PRAGMA user_version <= N.
@@ -53,6 +53,9 @@ export const MIGRATIONS: string[] = [
     status_changed_at TEXT
   );
   `,
+  `
+  ALTER TABLE posts ADD COLUMN links TEXT;
+  `,
 ];
 
 export interface Db {
@@ -89,6 +92,17 @@ interface PostRow {
   status: PostStatus;
   verdict: string | null;
   notified_at: string | null;
+  links: string | null;
+}
+
+function parseLinks(raw: string | null): PostLink[] {
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PostLink[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 function toStoredPost(row: PostRow): StoredPost {
@@ -101,7 +115,7 @@ function toStoredPost(row: PostRow): StoredPost {
     date: new Date(row.date),
     text: row.text,
     forwardedFromChannelId: row.forwarded_from_channel_id,
-    links: [], // persisted in a later task
+    links: parseLinks(row.links),
     fingerprint: row.fingerprint,
     status: row.status,
     verdict: row.verdict === null ? null : (JSON.parse(row.verdict) as Verdict),
@@ -134,8 +148,8 @@ export function openDb(path: string): Db {
   const hasFp = db.prepare('SELECT 1 FROM posts WHERE fingerprint = ?');
   const insert = db.prepare(
     `INSERT INTO posts (channel_id, channel_username, channel_title, message_id, date, text,
-       forwarded_from_channel_id, fingerprint, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+       forwarded_from_channel_id, fingerprint, status, links)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
   );
   const getById = db.prepare('SELECT * FROM posts WHERE id = ?');
   const pending = db.prepare("SELECT * FROM posts WHERE status = 'pending' ORDER BY id LIMIT ?");
@@ -187,6 +201,7 @@ export function openDb(path: string): Db {
         post.text,
         post.forwardedFromChannelId,
         fp,
+        post.links.length > 0 ? JSON.stringify(post.links) : null,
       );
       return Number(info.lastInsertRowid);
     },

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { openDb, MIGRATIONS, type Db } from '../src/db.js';
 import { makePost, verdict } from './helpers/fakes.js';
 
@@ -153,5 +154,41 @@ describe('candidates', () => {
     db.setCandidateStatus('id:9', 'reported', t2);
     db.bumpCandidate(b, t2);
     expect(db.listCandidates(1, 10).map((x) => x.key)).toEqual(['@third_ch', '@remote_dev']);
+  });
+});
+
+describe('post links', () => {
+  test('links round-trip through insertPost/getPost', () => {
+    const links = [{ kind: 'button' as const, label: 'Apply', url: 'https://x.com', offset: null }];
+    const id = db.insertPost(makePost({ links }), 'fp-links');
+    expect(db.getPost(id)!.links).toEqual(links);
+  });
+
+  test('post without links reads back as []', () => {
+    const id = db.insertPost(makePost(), 'fp-nolinks');
+    expect(db.getPost(id)!.links).toEqual([]);
+  });
+
+  test('corrupt or non-array links JSON reads back as []', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tg-job-radar-'));
+    const file = path.join(dir, 'test.db');
+    try {
+      const first = openDb(file);
+      const id = first.insertPost(makePost(), 'fp-corrupt');
+      const id2 = first.insertPost(makePost(), 'fp-object');
+      first.close();
+
+      const raw = new Database(file);
+      raw.prepare('UPDATE posts SET links = ? WHERE id = ?').run('not json', id);
+      raw.prepare('UPDATE posts SET links = ? WHERE id = ?').run('{"a":1}', id2);
+      raw.close();
+
+      const second = openDb(file);
+      expect(second.getPost(id)!.links).toEqual([]);
+      expect(second.getPost(id2)!.links).toEqual([]);
+      second.close();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
