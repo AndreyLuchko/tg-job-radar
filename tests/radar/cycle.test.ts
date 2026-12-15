@@ -98,8 +98,20 @@ describe('runRadarCycle', () => {
       '✨ Frontend Engineer',
       'Компанія: FrontCo | Повністю віддалено | без досвіду | Fulltime',
     ].join('\n');
-    const src = new FakeSource({ channels: [ch], posts: [makePost({ channelId: 'c1', messageId: 11, text: digest })] });
+    const linkAt = (needle: string, url: string) => ({
+      kind: 'link' as const,
+      label: needle,
+      url,
+      offset: digest.indexOf(needle),
+    });
+    const links = [linkAt('✨ React Developer', 'https://j/react'), linkAt('✨ Frontend Engineer', 'https://j/front')];
+    const src = new FakeSource({
+      channels: [ch],
+      posts: [makePost({ channelId: 'c1', messageId: 11, text: digest, links })],
+    });
     const stats = await runRadarCycle(deps(src));
+    const stored = [1, 2, 3].map((id) => db.getPost(id)).filter((p) => p !== undefined && p !== null);
+    expect(stored.map((p) => p!.links.map((l) => l.url))).toEqual([['https://j/react'], ['https://j/front']]);
     expect(stats).toMatchObject({ fetched: 1, passedPrefilter: 2, classified: 2, relevant: 2 });
     expect(classifier.calls.map((t) => t.split('\n')[0])).toEqual(['✨ React Developer', '✨ Frontend Engineer']);
     expect(notifier.sent.map((p) => p.messageId)).toEqual([11, 11]);
