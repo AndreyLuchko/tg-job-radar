@@ -25,7 +25,7 @@ Ukrainian and Moldovan IT vacancies are spread across dozens of Telegram channel
 4. **Dedup.** A normalized text fingerprint skips the same vacancy reposted in several channels.
 5. **Classify.** Claude Haiku reads each remaining post against a short profile and returns structured output, validated by a Zod schema: relevant or not, fit score 1–5, title, company and a one-line reason.
 6. **Notify.** The bot sends each relevant post with a link to the original and two buttons. Only the owner's Telegram user id can press them.
-7. **Queue.** Evaluate hands the post to career-ops (`capture-jd`). When career-ops writes a new evaluation report, the bot sends its score and decision.
+7. **Queue.** Evaluate hands the post to career-ops (`capture-jd`). Links hidden in the post (URL buttons such as «Apply» and words with a link behind them) go along with the text, so career-ops can open the real application page. When career-ops writes a new evaluation report, the bot sends its score and decision.
 8. **Discover.** Once a week the radar collects channels mentioned or forwarded in my channels, runs a few Telegram searches, scores each candidate by activity and by its share of relevant, duplicate and spam posts, and sends a digest.
 
 
