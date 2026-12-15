@@ -2,7 +2,7 @@ import bigInt from 'big-integer';
 import { TelegramClient, Api } from 'telegram';
 import { StringSession } from 'telegram/sessions/index.js';
 import type { AppConfig } from '../config.js';
-import type { ChannelRef, RawPost } from '../types.js';
+import type { ChannelRef, PostLink, RawPost } from '../types.js';
 
 // READ-ONLY: this module must never join, leave, post, react or mark as read.
 
@@ -37,6 +37,24 @@ export function folderTitleText(title: unknown): string {
   return '';
 }
 
+function extractLinks(msg: Api.Message, text: string): PostLink[] {
+  const links: PostLink[] = [];
+  for (const e of msg.entities ?? []) {
+    if (e instanceof Api.MessageEntityTextUrl) {
+      links.push({ kind: 'link', label: text.slice(e.offset, e.offset + e.length).trim(), url: e.url, offset: e.offset });
+    }
+  }
+  links.sort((a, b) => (a.offset ?? 0) - (b.offset ?? 0));
+  if (msg.replyMarkup instanceof Api.ReplyInlineMarkup) {
+    for (const row of msg.replyMarkup.rows) {
+      for (const b of row.buttons) {
+        if (b instanceof Api.KeyboardButtonUrl) links.push({ kind: 'button', label: b.text.trim(), url: b.url, offset: null });
+      }
+    }
+  }
+  return links;
+}
+
 export function toRawPost(msg: Api.Message, ch: ChannelRef): RawPost | null {
   const text = msg.message;
   if (!text) return null;
@@ -49,6 +67,7 @@ export function toRawPost(msg: Api.Message, ch: ChannelRef): RawPost | null {
     date: new Date(msg.date * 1000),
     text,
     forwardedFromChannelId: fromId instanceof Api.PeerChannel ? fromId.channelId.toString() : null,
+    links: extractLinks(msg, text),
   };
 }
 

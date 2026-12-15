@@ -101,6 +101,7 @@ function toStoredPost(row: PostRow): StoredPost {
     date: new Date(row.date),
     text: row.text,
     forwardedFromChannelId: row.forwarded_from_channel_id,
+    links: [], // persisted in a later task
     fingerprint: row.fingerprint,
     status: row.status,
     verdict: row.verdict === null ? null : (JSON.parse(row.verdict) as Verdict),

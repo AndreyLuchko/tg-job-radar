@@ -9,6 +9,7 @@ export function makePost(overrides: Partial<RawPost> = {}): RawPost {
     date: new Date('2026-01-15T10:00:00.000Z'),
     text: 'Frontend developer wanted',
     forwardedFromChannelId: null,
+    links: [],
     ...overrides,
   };
 }

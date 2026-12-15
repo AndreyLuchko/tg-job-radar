@@ -4,6 +4,14 @@ export interface ChannelRef {
   title: string;
 }
 
+export interface PostLink {
+  kind: 'button' | 'link';
+  label: string;
+  url: string;
+  /** UTF-16 start of a text link in the post text; null for buttons. */
+  offset: number | null;
+}
+
 export interface RawPost {
   channelId: string;
   channelUsername: string | null;
@@ -12,6 +20,7 @@ export interface RawPost {
   date: Date;
   text: string;
   forwardedFromChannelId: string | null;
+  links: PostLink[];
 }
 
 export interface Verdict {
