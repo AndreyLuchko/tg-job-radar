@@ -79,7 +79,9 @@ export function withLinks(text: string, links: PostLink[]): string {
   for (const l of links) {
     if (seen.has(l.url)) continue;
     seen.add(l.url);
-    lines.push(l.label ? `- ${l.kind} "${l.label}": ${l.url}` : `- ${l.kind}: ${l.url}`);
+    // A text link can cover several lines; keep each entry on one line.
+    const label = l.label.replace(/\s+/g, ' ').trim();
+    lines.push(label ? `- ${l.kind} "${label}": ${l.url}` : `- ${l.kind}: ${l.url}`);
   }
   if (lines.length === 0) return text;
   return `${text}\n\nLinks from the Telegram post:\n${lines.join('\n')}`;

@@ -95,4 +95,10 @@ describe('withLinks', () => {
   it('leaves text alone without links', () => {
     expect(withLinks('Job', [])).toBe('Job');
   });
+  it('flattens a label that spans several lines', () => {
+    expect(withLinks('Job', [
+      { kind: 'link', label: '✨ React Dev\r\nКомпанія:  Acme', url: 'https://a.com', offset: 0 },
+      { kind: 'link', label: ' \n ', url: 'https://b.com', offset: 20 },
+    ])).toBe('Job\n\nLinks from the Telegram post:\n- link "✨ React Dev Компанія: Acme": https://a.com\n- link: https://b.com');
+  });
 });
