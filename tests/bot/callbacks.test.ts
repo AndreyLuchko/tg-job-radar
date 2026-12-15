@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { handleCallback } from '../../src/bot/callbacks.js';
 import { openDb, type Db } from '../../src/db.js';
 import type { CaptureResult } from '../../src/careerops/capture.js';
+import type { RawPost } from '../../src/types.js';
 import { makePost, verdict } from '../helpers/fakes.js';
 
 const OWNER = 42;
 const okResult: CaptureResult = { ok: true, duplicate: false, capture: '/co/jds/x.md' };
 
-function setup(capture?: (...a: any[]) => Promise<CaptureResult>) {
+function setup(capture?: (...a: any[]) => Promise<CaptureResult>, post: Partial<RawPost> = {}) {
   const db: Db = openDb(':memory:');
-  const id = db.insertPost(makePost(), 'fp');
+  const id = db.insertPost(makePost(post), 'fp');
   db.setVerdict(id, verdict({ company: 'Acme', title: 'Dev' }), 'relevant');
   const cap = vi.fn(capture ?? (async () => okResult));
   const deps = { db, ownerId: OWNER, careerOpsDir: '/co', capture: cap as any };
@@ -17,6 +18,17 @@ function setup(capture?: (...a: any[]) => Promise<CaptureResult>) {
 }
 
 describe('handleCallback', () => {
+  it('eval sends post links to career-ops', async () => {
+    const { id, cap, deps } = setup(undefined, {
+      links: [{ kind: 'button', label: 'Apply', url: 'https://x.com', offset: null }],
+    });
+    await handleCallback(`eval:${id}`, OWNER, deps);
+    expect(cap).toHaveBeenCalledWith(expect.objectContaining({
+      url: 'https://t.me/jobs_channel/1',
+      text: 'Frontend developer wanted\n\nLinks from the Telegram post:\n- button "Apply": https://x.com',
+    }));
+  });
+
   it('non-owner press does nothing', async () => {
     const { db, id, cap, deps } = setup();
     const r = await handleCallback(`eval:${id}`, 7, deps);

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import type { PostLink } from '../types.js';
 
 export type ExecFn = (
   file: string,
@@ -69,4 +70,17 @@ export async function captureToCareerOps(o: {
     duplicate: p.duplicate === true,
     capture: typeof p.capture === 'string' ? p.capture : null,
   };
+}
+
+/** Appends the post's hidden links (deduplicated by URL, first wins) so career-ops sees the real apply URL. */
+export function withLinks(text: string, links: PostLink[]): string {
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const l of links) {
+    if (seen.has(l.url)) continue;
+    seen.add(l.url);
+    lines.push(l.label ? `- ${l.kind} "${l.label}": ${l.url}` : `- ${l.kind}: ${l.url}`);
+  }
+  if (lines.length === 0) return text;
+  return `${text}\n\nLinks from the Telegram post:\n${lines.join('\n')}`;
 }

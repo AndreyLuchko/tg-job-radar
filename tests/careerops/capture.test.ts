@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureToCareerOps, defaultExec, type ExecFn } from '../../src/careerops/capture.js';
+import { captureToCareerOps, withLinks, defaultExec, type ExecFn } from '../../src/careerops/capture.js';
 
 type Call = { file: string; args: string[]; opts: { cwd: string; input?: string } };
 function fakeExec(res: { code: number; stdout?: string; stderr?: string }): ExecFn & { calls: Call[] } {
@@ -81,5 +81,18 @@ describe('defaultExec', () => {
     const r = await defaultExec('/nonexistent-bin-xyz', [], { cwd: process.cwd() });
     expect(r.code).not.toBe(0);
     expect(r.stderr).toBeTruthy();
+  });
+});
+
+describe('withLinks', () => {
+  it('appends a deduplicated links block', () => {
+    expect(withLinks('Job', [
+      { kind: 'button', label: 'Відгукнутися', url: 'https://b.com/apply', offset: null },
+      { kind: 'link', label: 'here', url: 'https://b.com/apply', offset: 3 },
+      { kind: 'link', label: '', url: 'https://a.com', offset: 5 },
+    ])).toBe('Job\n\nLinks from the Telegram post:\n- button "Відгукнутися": https://b.com/apply\n- link: https://a.com');
+  });
+  it('leaves text alone without links', () => {
+    expect(withLinks('Job', [])).toBe('Job');
   });
 });

@@ -1,5 +1,5 @@
 import type { Db } from '../db.js';
-import type { captureToCareerOps } from '../careerops/capture.js';
+import { withLinks, type captureToCareerOps } from '../careerops/capture.js';
 import { isOwner, parseCallback, postLink, truncate } from './messages.js';
 
 export interface CallbackDeps {
@@ -57,7 +57,7 @@ export async function handleCallback(
       result = await deps.capture({
         careerOpsDir: deps.careerOpsDir,
         url: postLink(post),
-        text: post.text,
+        text: withLinks(post.text, post.links),
         company: post.verdict?.company ?? '',
         role: post.verdict?.title ?? '',
       });
